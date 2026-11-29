@@ -1,0 +1,33 @@
+name: Build Sovpali for VPS
+
+on:
+  pull_request:
+    branches: [sovpali]
+    paths:
+      - 'sovpali/**'
+      - 'deploy/vps/**'
+      - '.github/workflows/sovpali-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the isolated database startup
+        working-directory: deploy/vps
+        run: |
+          sudo install -d -m 0700 -o "$(id -u)" /etc/sovpali
+          openssl rand -hex 32 | sudo tee /etc/sovpali/pg-admin-password >/dev/null
+          sudo chmod 0600 /etc/sovpali/pg-admin-password
+          docker compose --profile live config --quiet
+          docker compose up -d --wait db
+          test "$(docker compose ps --services --status running)" = db
+          docker compose exec -T db psql -U postgres -d postgres -Atc 'SELECT 1' | grep -qx 1
+      - name: Build image and run application tests
+        run: docker build --tag sovpali:pr ./sovpali

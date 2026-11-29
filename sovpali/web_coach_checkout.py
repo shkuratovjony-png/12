@@ -13,13 +13,13 @@ import json
 import os
 import secrets
 from datetime import datetime,timezone
-from urllib.parse import urlsplit
 
 import requests
 from cryptography.fernet import Fernet
 from flask import abort,make_response,redirect,request,session
 from coach_web import _authorized, _ids, coach_link
 from pair_web import _ser
+from public_origin import public_origin
 
 def _utc():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -162,7 +162,7 @@ def register_web_coach(app,ns):
         if not live():abort(503)
         if request.content_length and request.content_length>3500:abort(413)
         origin=request.headers.get("Origin","").rstrip("/")
-        if origin and origin!="https://one2-1o22.onrender.com":
+        if origin and origin!=public_origin():
             abort(403)
         if request.headers.get("Sec-Fetch-Site","") not in ("","same-origin","none"):
             abort(403)

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 from flask import request,jsonify,redirect,make_response
 from pair_miniapp import validate_init_data
+from public_origin import public_origin
 from ozon_web_checkout import _create_fiscal,_sales_ready,_hosted,_now,_LOCK,CURRENCY
 
 EMAIL=re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
@@ -108,8 +109,8 @@ def register_miniapp_checkout(app,ns):
                 app.logger.warning("Mini App checkout preparation failed: %s",type(exc).__name__)
                 return reply({"message":"Не удалось создать заказ. Деньги не списаны."},503)
             try:
-                base=os.getenv("WEBHOOK_BASE_URL","").strip().rstrip("/")
-                if not base.startswith("https://") or urlsplit(base).hostname!="one2-1o22.onrender.com":
+                base=public_origin()
+                if not base:
                     raise ValueError("Invalid public payment domain")
                 # Fiscal order carries the actual buyer receipt email and item.
                 url,payment_id,order_ext_id=_create_fiscal(order_id,"contact",10000,base,email)
@@ -198,8 +199,8 @@ def register_miniapp_checkout(app,ns):
                 app.logger.warning("Premium Mini App order preparation failed: %s",type(exc).__name__)
                 return reply({"message":"Не удалось создать заказ. Деньги не списаны."},503)
             try:
-                base=os.getenv("WEBHOOK_BASE_URL","").strip().rstrip("/")
-                if not base.startswith("https://") or urlsplit(base).hostname!="one2-1o22.onrender.com":
+                base=public_origin()
+                if not base:
                     raise ValueError("Invalid public payment domain")
                 url,payment_id,order_ext_id=_create_fiscal(order_id,"premium",120000,base,email)
                 app.logger.info("[billing] Ozon hosted premium checkout domain=%s",urlsplit(url).hostname)
@@ -312,8 +313,8 @@ def register_miniapp_checkout(app,ns):
             return reply({"message":"Неверные данные Premium."},400)
         elif ns.get("web_premium_active",lambda _:False)(uid):
             return reply({"message":"Premium уже активен."},409)
-        base=os.getenv("WEBHOOK_BASE_URL","").strip().rstrip("/")
-        if not base.startswith("https://") or urlsplit(base).hostname!="one2-1o22.onrender.com":
+        base=public_origin()
+        if not base:
             return reply({"message":"Платёжный сервис временно недоступен."},503)
         token=secrets.token_hex(16)
         with db() as c:
