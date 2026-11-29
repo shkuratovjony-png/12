@@ -1,0 +1,23 @@
+name: Sovpali Amvera connection without Timeweb
+on:
+  push:
+    branches: [sovpali-amvera-management-check]
+    paths: ['.github/workflows/sovpali-amvera-cloud-check.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check Amvera management endpoint without authentication
+        shell: bash
+        run: |
+          set -eu
+          echo "RUNNER_ENVIRONMENT=$RUNNER_ENVIRONMENT"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          code="$(curl -sS --connect-timeout 8 --max-time 15 -o /dev/null -w '%{http_code}' -H 'Accept: application/json, text/event-stream' https://openmcp.msk1.amvera.ru/mcp)"
+          echo "AMVERA_MCP_HTTP=$code"
+          test "$code" = 401
+          echo "AMVERA_API_REACHABLE_WITHOUT_TIMEWEB"
+          echo "NO_CREDENTIALS_NO_PROJECT_DATA_NO_PRODUCTION_CHANGES"
