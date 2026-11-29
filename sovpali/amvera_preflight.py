@@ -9,46 +9,100 @@ import psycopg
 from psycopg.conninfo import conninfo_to_dict
 from cryptography.fernet import Fernet
 
-RELEASE = "sovpali-amvera-20261130-v3"
+RELEASE = "sovpali-amvera-20261130-v4"
 state = {"complete": False, "database": False, "telegram": False, "ozon_config": False}
 def mark(name, value):
     print("SOVPALI_PREFLIGHT", name, value, flush=True)
 
 def check():
     try:
-        # Only inspect credentials configured for this app. Never read other projects' tables.
-        raw = os.environ.get("DATABASE_URL", "")
-        cfg = conninfo_to_dict(raw)
-        host = cfg.get("host", "")
-        dbname = cfg.get("dbname", "")
-        user = cfg.get("user", "")
-        cluster_host = "amvera-shkuratovjony-cnpg-shared-test-db-rw"
-        allowed_hosts = {cluster_host, cluster_host+".tenant-ru-shkuratovjony.svc", cluster_host+".tenant-ru-shkuratovjony.svc.cluster.local",
-                         "shared-test-db-shkuratovjony.db-msk1.amvera.tech"}
-        mark("DB_HOST_KNOWN_CLUSTER", host in allowed_hosts)
-        mark("DB_HOST_RENDER", host.endswith(".render.com") or host.startswith("dpg-"))
-        mark("DB_HOST_LOCAL_OR_EMPTY",host in ("","localhost","127.0.0.1"))
+        # Amvera's documented in-region short hostname and legacy service hostname.
+        import stat
+        from pathlib import Path
+        from psycopg import sql
+        from psycopg.conninfo import make_conninfo
+        cfg=conninfo_to_dict(os.environ.get("DATABASE_URL",""))
+        host=cfg.get("host","")
+        dbname=cfg.get("dbname","")
+        user=cfg.get("user","")
+        short="cnpg-shared-test-db-rw"
+        legacy="amvera-shkuratovjony-cnpg-shared-test-db-rw"
+        allowed={short,legacy,short+".tenant-ru-shkuratovjony.svc",short+".tenant-ru-shkuratovjony.svc.cluster.local",
+                 legacy+".tenant-ru-shkuratovjony.svc",legacy+".tenant-ru-shkuratovjony.svc.cluster.local",
+                 "shared-test-db-shkuratovjony.db-msk1.amvera.tech",
+                 "shared-test-db.shkuratovjony.tcp-msk1.amvera.tech"}
+        mark("DB_HOST_KNOWN_CLUSTER",host in allowed)
         mark("DB_NAME_PROJECTS",dbname=="projects")
-        mark("DB_NAME_SOVPALI",dbname in ("sovpali","sovpali_db","sovpalidb"))
+        mark("DB_USER_KNOWN",user in ("projectsowner","postgres"))
         mark("DB_PASSWORD_PRESENT",bool(cfg.get("password")))
-        mark("DB_USER_KNOWN",user in ("projectsowner","postgres","sovpali","sovpaliapp"))
-        if host not in allowed_hosts or dbname not in ("projects","sovpali","sovpali_db","sovpalidb") or user not in ("projectsowner","postgres","sovpali","sovpaliapp") or not cfg.get("password"):
+        if host not in allowed or dbname!="projects" or user not in ("projectsowner","postgres") or not cfg.get("password"):
             mark("DB_NOT_CONNECTED_SCOPE_GUARD",True)
+            if re.fullmatch(r"[a-z0-9.-]{1,120}",host) and ("shared-test-db" in host and ("amvera" in host or "cnpg" in host)):
+                mark("DB_UNRECOGNIZED_INTERNAL_HOST",host)
         else:
-            # Convert only the exact existing cluster address to the private in-region address.
-            conn_args={"host":cluster_host,"port":5432,"dbname":dbname,"user":user,"password":cfg["password"],"connect_timeout":10,"sslmode":"prefer"}
-            with psycopg.connect(**conn_args) as db:
-                db.execute("SET TRANSACTION READ ONLY")
+            local={"host":short,"port":5432,"dbname":"projects","user":user,"password":cfg["password"],"connect_timeout":10,"sslmode":"prefer"}
+            # This queries only role/database metadata, never other projects' data.
+            with psycopg.connect(**local,autocommit=True) as db:
                 name, role = db.execute("SELECT current_database(), current_user").fetchone()
-                if name!=dbname or role!=user:
+                if name!="projects" or role!=user:
                     raise RuntimeError("Unexpected cluster identity")
-                r=db.execute("SELECT rolsuper, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname=current_user").fetchone()
+                r=db.execute("SELECT rolsuper,rolcreatedb,rolcreaterole FROM pg_roles WHERE rolname=current_user").fetchone()
+                can_create_db=bool(r[0] or r[1])
+                can_create_role=bool(r[0] or r[2])
+                can_create_schema=bool(db.execute("SELECT has_database_privilege(current_user,current_database(),'CREATE')").fetchone()[0])
                 mark("DB_CONNECTED",True)
-                mark("DB_CAN_CREATE_ISOLATED",bool(r[0] or (r[1] and r[2])))
-                if dbname!="projects":
-                    tables=[row[0] for row in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name")]
-                    mark("DB_TABLE_COUNT",len(tables))
+                mark("DB_CAN_CREATE_DATABASE",can_create_db)
+                mark("DB_CAN_CREATE_ROLE",can_create_role)
+                mark("DB_CAN_CREATE_SCHEMA",can_create_schema)
+                mark("DB_VERSION",str(db.execute("SHOW server_version").fetchone()[0]).split()[0])
+                # No existing database/schema is ever truncated or replaced.
+                base=Path("/data/sovpali-migration")
+                if base.is_symlink(): raise RuntimeError("Unsafe migration directory")
+                base.mkdir(mode=0o700,parents=True,exist_ok=True)
+                os.chmod(base,0o700)
+                path=base/"destination.json"
+                if path.exists():
+                    if path.is_symlink() or stat.S_IMODE(path.stat().st_mode)!=0o600: raise RuntimeError("Unsafe destination metadata")
+                    dest=json.loads(path.read_text())
+                    mark("DESTINATION_ALREADY_PREPARED",True)
+                elif can_create_db:
+                    exists=db.execute("SELECT 1 FROM pg_database WHERE datname='sovpali'").fetchone()
+                    if exists: raise RuntimeError("Existing unreviewed sovpali database")
+                    # An isolated logical database inside the existing paid cluster.
+                    db.execute("CREATE DATABASE sovpali")
+                    db.execute("REVOKE CONNECT ON DATABASE sovpali FROM PUBLIC")
+                    db.execute(sql.SQL("GRANT CONNECT ON DATABASE sovpali TO {}").format(sql.Identifier(user)))
+                    dest={"kind":"database","dbname":"sovpali","schema":"public","host":short,"user":user}
+                elif can_create_schema:
+                    # An isolated, newly created namespace if the cluster owner has no CREATEDB.
+                    schema="sovpali_prod"
+                    exists=db.execute("SELECT 1 FROM pg_namespace WHERE nspname=%s",(schema,)).fetchone()
+                    if exists: raise RuntimeError("Existing unreviewed sovpali_prod schema")
+                    db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+                    db.execute(sql.SQL("REVOKE ALL ON SCHEMA {} FROM PUBLIC").format(sql.Identifier(schema)))
+                    dest={"kind":"schema","dbname":"projects","schema":schema,"host":short,"user":user}
+                else:
+                    dest=None
+                    mark("DB_NO_CREATE_PRIVILEGE",True)
+                if dest:
+                    if dest.get("host")!=short or dest.get("user")!=user or (dest.get("kind"),dest.get("dbname"),dest.get("schema")) not in (("database","sovpali","public"),("schema","projects","sovpali_prod")):
+                        raise RuntimeError("Unexpected destination metadata")
+                    verify={**local,"dbname":dest["dbname"],"options":"-c search_path="+dest["schema"]}
+                    with psycopg.connect(**verify) as target:
+                        target.execute("SET TRANSACTION READ ONLY")
+                        n=target.execute("SELECT current_database(),current_schema()").fetchone()
+                        if n!=(dest["dbname"],dest["schema"]): raise RuntimeError("Target namespace mismatch")
+                        cnt=target.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema=%s AND table_type='BASE TABLE'",(dest["schema"],)).fetchone()[0]
+                        mark("DESTINATION_TABLES",cnt)
+                        mark("DESTINATION_KIND",dest["kind"])
+                        mark("DESTINATION_NAME",dest["dbname"])
+                        mark("DESTINATION_SCHEMA",dest["schema"])
+                        if cnt!=0: raise RuntimeError("Destination not empty; do not overwrite")
+                    if not path.exists():
+                        fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+                        with os.fdopen(fd,"w") as out: json.dump(dest,out)
                     state["database"]=True
+                    mark("DESTINATION_READY_EMPTY",True)
     except Exception as e:
         mark("DB_ERROR",type(e).__name__)
     try:
