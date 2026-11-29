@@ -9,48 +9,48 @@ import psycopg
 from psycopg.conninfo import conninfo_to_dict
 from cryptography.fernet import Fernet
 
-RELEASE = "sovpali-amvera-20261130-v2"
+RELEASE = "sovpali-amvera-20261130-v3"
 state = {"complete": False, "database": False, "telegram": False, "ozon_config": False}
 def mark(name, value):
     print("SOVPALI_PREFLIGHT", name, value, flush=True)
 
 def check():
     try:
-        # Never connect to the old Render DB or an unrelated project.
-        cfg = conninfo_to_dict(os.environ.get("DATABASE_URL", ""))
+        # Only inspect credentials configured for this app. Never read other projects' tables.
+        raw = os.environ.get("DATABASE_URL", "")
+        cfg = conninfo_to_dict(raw)
         host = cfg.get("host", "")
         dbname = cfg.get("dbname", "")
         user = cfg.get("user", "")
-        internal = bool(re.fullmatch(r"amvera-shkuratovjony-cnpg-[a-z0-9-]+-rw(?:\.[a-z0-9.-]+)?", host))
-        scoped = bool(re.fullmatch(r"sovpali(?:[_-]?(?:db|test|prod))?", dbname, re.I))
-        mark("DB_INTERNAL", internal)
-        mark("DB_NAME_SCOPED", scoped)
-        if internal:
-            mark("DB_HOST", host)
-        if scoped:
-            mark("DB_NAME", dbname)
-        if internal and scoped and user and cfg.get("password"):
-            with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=8) as db:
-                db.execute("SET TRANSACTION READ ONLY")
-                name, version = db.execute("SELECT current_database(), current_setting('server_version')").fetchone()
-                if name != dbname:
-                    raise RuntimeError("Unexpected database")
-                tables = [row[0] for row in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name")]
-                mark("DB_CONNECTED", True)
-                mark("DB_VERSION", str(version).split()[0])
-                mark("DB_TABLE_COUNT", len(tables))
-                # Print schema identifiers, never rows.
-                if all(re.fullmatch(r"[a-z][a-z0-9_]{0,62}", t) for t in tables):
-                    mark("DB_TABLES", ",".join(tables))
-                if {"users","profiles"}.issubset(tables):
-                    from psycopg import sql
-                    for t in ("users","profiles"):
-                        mark("DB_COUNT_"+t.upper(), db.execute(sql.SQL("SELECT count(*) FROM public.{}").format(sql.Identifier(t))).fetchone()[0])
-                state["database"] = True
+        cluster_host = "amvera-shkuratovjony-cnpg-shared-test-db-rw"
+        allowed_hosts = {cluster_host, cluster_host+".tenant-ru-shkuratovjony.svc", cluster_host+".tenant-ru-shkuratovjony.svc.cluster.local",
+                         "shared-test-db-shkuratovjony.db-msk1.amvera.tech"}
+        mark("DB_HOST_KNOWN_CLUSTER", host in allowed_hosts)
+        mark("DB_HOST_RENDER", host.endswith(".render.com") or host.startswith("dpg-"))
+        mark("DB_HOST_LOCAL_OR_EMPTY",host in ("","localhost","127.0.0.1"))
+        mark("DB_NAME_PROJECTS",dbname=="projects")
+        mark("DB_NAME_SOVPALI",dbname in ("sovpali","sovpali_db","sovpalidb"))
+        mark("DB_PASSWORD_PRESENT",bool(cfg.get("password")))
+        mark("DB_USER_KNOWN",user in ("projectsowner","postgres","sovpali","sovpaliapp"))
+        if host not in allowed_hosts or dbname not in ("projects","sovpali","sovpali_db","sovpalidb") or user not in ("projectsowner","postgres","sovpali","sovpaliapp") or not cfg.get("password"):
+            mark("DB_NOT_CONNECTED_SCOPE_GUARD",True)
         else:
-            mark("DB_NOT_CONNECTED_SCOPE_GUARD", True)
+            # Convert only the exact existing cluster address to the private in-region address.
+            conn_args={"host":cluster_host,"port":5432,"dbname":dbname,"user":user,"password":cfg["password"],"connect_timeout":10,"sslmode":"prefer"}
+            with psycopg.connect(**conn_args) as db:
+                db.execute("SET TRANSACTION READ ONLY")
+                name, role = db.execute("SELECT current_database(), current_user").fetchone()
+                if name!=dbname or role!=user:
+                    raise RuntimeError("Unexpected cluster identity")
+                r=db.execute("SELECT rolsuper, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname=current_user").fetchone()
+                mark("DB_CONNECTED",True)
+                mark("DB_CAN_CREATE_ISOLATED",bool(r[0] or (r[1] and r[2])))
+                if dbname!="projects":
+                    tables=[row[0] for row in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name")]
+                    mark("DB_TABLE_COUNT",len(tables))
+                    state["database"]=True
     except Exception as e:
-        mark("DB_ERROR", type(e).__name__)
+        mark("DB_ERROR",type(e).__name__)
     try:
         token = os.environ.get("BOT_TOKEN", "").strip()
         if token:
