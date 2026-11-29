@@ -56,6 +56,10 @@ def export_snapshot(key, frozen, action):
     with psycopg.connect(dsn,connect_timeout=10) as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         db.execute("SET LOCAL search_path TO public")
+        db.execute("SET LOCAL TIME ZONE 'UTC'")
+        db.execute("SET LOCAL DateStyle TO 'ISO, YMD'")
+        db.execute("SET LOCAL extra_float_digits=3")
+        db.execute("SET LOCAL bytea_output='hex'")
         name,role,ver=db.execute("SELECT current_database(),current_user,current_setting('server_version_num')").fetchone()
         if (name,role)!=(SOURCE_DB,SOURCE_ROLE) or int(ver)//10000!=16:
             raise RuntimeError("Source identity mismatch")
@@ -103,12 +107,15 @@ def export_snapshot(key, frozen, action):
                     if not cols or any(c[4] for c in cols): raise RuntimeError("Unsupported generated column")
                     count=db.execute(sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier("public",t))).fetchone()[0]
                     manifest["tables"][t]={"columns":[list(c) for c in cols],"count":count}
-                    q=sql.SQL("COPY (SELECT {} FROM {}) TO STDOUT WITH (FORMAT CSV, FORCE_QUOTE *)").format(sql.SQL(",").join(sql.Identifier(c[0]) for c in cols),sql.Identifier("public",t))
+                    q=sql.SQL("COPY (SELECT {} FROM {} AS r ORDER BY to_jsonb(r)::text COLLATE \"C\") TO STDOUT WITH (FORMAT CSV, FORCE_QUOTE *)").format(sql.SQL(",").join(sql.Identifier(c[0]) for c in cols),sql.Identifier("public",t))
+                    digest=hashlib.sha256()
                     with z.open("tables/"+t+".csv","w") as out,db.cursor().copy(q) as copy:
                         for block in copy:
                             total+=len(block)
                             if total>MAX_RAW: raise RuntimeError("Snapshot too large")
+                            digest.update(block)
                             out.write(bytes(block))
+                    manifest["tables"][t]["sha256"]=digest.hexdigest()
                 z.writestr("manifest.json",json.dumps(manifest,ensure_ascii=False,separators=(",",":")))
             if tmp.tell()>MAX_ARCHIVE: raise RuntimeError("Compressed snapshot too large")
             tmp.seek(0)
