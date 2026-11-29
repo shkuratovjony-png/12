@@ -1,0 +1,149 @@
+"""Temporary authenticated Sovpali-only migration export; no payment or Telegram writes."""
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import tempfile
+import threading
+import time
+import uuid
+import zipfile
+from pathlib import Path
+from datetime import datetime, timezone
+from flask import request, Response
+import psycopg
+from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict
+from cryptography.fernet import Fernet
+
+SOURCE_DB = "sovpali_db"
+SOURCE_ROLE = "sovpali_db_user"
+SOURCE_HOST_PREFIX = "dpg-dbitdsks728c7388o5ug-a"
+ROUTE = "/internal/sovpali-transfer-v1"
+MAX_RAW = 120 * 1024 * 1024
+MAX_ARCHIVE = 32 * 1024 * 1024
+# Expire automatically after the approved migration window.
+EXPIRES = datetime(2026, 12, 1, 23, 59, tzinfo=timezone.utc).timestamp()
+LOCK = threading.Lock()
+NONCES = {}
+EXACT_ENV = {
+    "BOT_TOKEN", "ADMIN_USERNAME", "ADMIN_PASSWORD", "FLASK_SECRET", "WEBHOOK_SECRET",
+    "OPENAI_API_KEY", "SETUP_SECRET",
+}
+ALLOWED_PREFIXES = ("OZON_PAY_", "SOVPALI_WEB_", "SOVPALI_FISCAL_", "SOVPALI_RECEIPT_", "SOVPALI_AI_", "LIFECYCLE_")
+def auth_key(key):
+    return hmac.new(base64.urlsafe_b64decode(key),b"sovpali-migration-auth-v1",hashlib.sha256).digest()
+
+def proof(key, body):
+    return hmac.new(auth_key(key),body,hashlib.sha256).hexdigest()
+
+def allowed_tables():
+    names = set()
+    for path in Path(__file__).parent.glob("*.py"):
+        if path.name.startswith(("test_", "migration_")):
+            continue
+        data = path.read_text(encoding="utf-8")
+        names.update(re.findall(r"(?i)\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z][a-z0-9_]{0,62})\s*\(",data))
+    return {n.lower() for n in names}
+
+def export_snapshot(key, frozen, action):
+    dsn=os.environ.get("DATABASE_URL","")
+    cfg=conninfo_to_dict(dsn)
+    if cfg.get("dbname")!=SOURCE_DB or cfg.get("user")!=SOURCE_ROLE or not cfg.get("host","").startswith(SOURCE_HOST_PREFIX):
+        raise RuntimeError("Unexpected source database")
+    with psycopg.connect(dsn,connect_timeout=10) as db:
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        db.execute("SET LOCAL search_path TO public")
+        name,role,ver=db.execute("SELECT current_database(),current_user,current_setting('server_version_num')").fetchone()
+        if (name,role)!=(SOURCE_DB,SOURCE_ROLE) or int(ver)//10000!=16:
+            raise RuntimeError("Source identity mismatch")
+        tables=[r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name")]
+        if not {"users","profiles","settings"}.issubset(tables) or set(tables)-allowed_tables():
+            raise RuntimeError("Source table scope mismatch")
+        if action=="probe":
+            info={"kind":"sovpali-probe-v1","frozen":frozen,"tables":tables,"version":int(ver)}
+            return Fernet(key).encrypt(json.dumps(info,separators=(",",":")).encode())
+        manifest={"kind":"sovpali-snapshot-v1","snapshot":uuid.uuid4().hex,
+                  "source_db":SOURCE_DB,"source_schema":"public","source_version":int(ver),
+                  "frozen":bool(frozen),"created_utc":datetime.now(timezone.utc).isoformat(),
+                  "tables":{},"foreign_keys":[],"sequences":[]}
+        edges=db.execute("""SELECT a.relname,bn.nspname,b.relname
+             FROM pg_constraint k JOIN pg_class a ON a.oid=k.conrelid
+             JOIN pg_namespace an ON an.oid=a.relnamespace
+             JOIN pg_class b ON b.oid=k.confrelid JOIN pg_namespace bn ON bn.oid=b.relnamespace
+             WHERE k.contype='f' AND an.nspname='public' ORDER BY 1,2,3""").fetchall()
+        for a,b_schema,b in edges:
+            if a not in tables or b_schema!="public" or b not in tables:
+                raise RuntimeError("Cross-project foreign key")
+            manifest["foreign_keys"].append([a,b])
+        seqs=db.execute("""SELECT s.relname,t.relname,a.attname
+             FROM pg_class s JOIN pg_namespace n ON n.oid=s.relnamespace
+             JOIN pg_depend d ON d.objid=s.oid AND d.classid='pg_class'::regclass
+             AND d.refclassid='pg_class'::regclass AND d.deptype IN ('a','i')
+             JOIN pg_class t ON t.oid=d.refobjid JOIN pg_namespace tn ON tn.oid=t.relnamespace
+             JOIN pg_attribute a ON a.attrelid=t.oid AND a.attnum=d.refobjsubid
+             WHERE s.relkind='S' AND n.nspname='public' AND tn.nspname='public'
+             ORDER BY 1""").fetchall()
+        for seq,t,col in seqs:
+            if t not in tables: raise RuntimeError("Sequence scope mismatch")
+            value,called=db.execute(sql.SQL("SELECT last_value,is_called FROM {}").format(sql.Identifier("public",seq))).fetchone()
+            manifest["sequences"].append({"name":seq,"table":t,"column":col,"last_value":int(value),"is_called":bool(called)})
+        manifest["settings"]={k:v for k,v in os.environ.items()
+            if k in EXACT_ENV or k.startswith(ALLOWED_PREFIXES)}
+        total=0
+        with tempfile.TemporaryFile() as tmp:
+            with zipfile.ZipFile(tmp,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=5) as z:
+                for t in tables:
+                    cols=db.execute("""SELECT a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated
+                        FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
+                        JOIN pg_namespace n ON n.oid=c.relnamespace
+                        WHERE n.nspname='public' AND c.relname=%s AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum""",(t,)).fetchall()
+                    if not cols or any(c[4] for c in cols): raise RuntimeError("Unsupported generated column")
+                    count=db.execute(sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier("public",t))).fetchone()[0]
+                    manifest["tables"][t]={"columns":[list(c) for c in cols],"count":count}
+                    q=sql.SQL("COPY (SELECT {} FROM {}) TO STDOUT WITH (FORMAT CSV, FORCE_QUOTE *)").format(sql.SQL(",").join(sql.Identifier(c[0]) for c in cols),sql.Identifier("public",t))
+                    with z.open("tables/"+t+".csv","w") as out,db.cursor().copy(q) as copy:
+                        for block in copy:
+                            total+=len(block)
+                            if total>MAX_RAW: raise RuntimeError("Snapshot too large")
+                            out.write(bytes(block))
+                z.writestr("manifest.json",json.dumps(manifest,ensure_ascii=False,separators=(",",":")))
+            if tmp.tell()>MAX_ARCHIVE: raise RuntimeError("Compressed snapshot too large")
+            tmp.seek(0)
+            return Fernet(key).encrypt(tmp.read())
+
+def mount_transfer(app,frozen=False):
+    @app.post(ROUTE)
+    def sovpali_transfer():
+        if time.time()>EXPIRES or os.getenv("SOVPALI_MIGRATION_MODE","prepare")=="disabled":
+            return Response("not found",404)
+        key=os.getenv("BACKUP_ENCRYPTION_KEY","").encode("ascii")
+        try:
+            if request.content_length is None or request.content_length>1024: raise ValueError()
+            body=request.get_data(cache=False)
+            if not hmac.compare_digest(request.headers.get("X-Sovpali-Migration-Proof",""),proof(key,body)): raise ValueError()
+            params=json.loads(body)
+            nonce=params.get("nonce","")
+            stamp=int(params.get("ts",0))
+            action=params.get("action")
+            if not re.fullmatch(r"[a-f0-9]{32}",nonce) or abs(time.time()-stamp)>180 or action not in ("probe","snapshot"): raise ValueError()
+        except Exception:
+            return Response("not found",404)
+        if not LOCK.acquire(blocking=False): return Response("busy",429)
+        try:
+            now=time.time()
+            for n,ts in list(NONCES.items()):
+                if now-ts>360: NONCES.pop(n,None)
+            if nonce in NONCES: return Response("not found",404)
+            NONCES[nonce]=now
+            payload=export_snapshot(key,frozen,action)
+            print("SOVPALI_MIGRATION_EXPORT_OK",action,"frozen",bool(frozen),flush=True)
+            return Response(payload,200,content_type="application/octet-stream",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+        except Exception as e:
+            # Never log connection strings, SQL values, customer records, or credential details.
+            print("SOVPALI_MIGRATION_EXPORT_FAILED",type(e).__name__,flush=True)
+            return Response("migration export unavailable",503)
+        finally:
+            LOCK.release()
