@@ -9,7 +9,7 @@ import psycopg
 from psycopg.conninfo import conninfo_to_dict
 from cryptography.fernet import Fernet
 
-RELEASE = "sovpali-amvera-20261130-v4"
+RELEASE = "sovpali-amvera-20261130-v5"
 state = {"complete": False, "database": False, "telegram": False, "ozon_config": False}
 def mark(name, value):
     print("SOVPALI_PREFLIGHT", name, value, flush=True)
@@ -33,9 +33,10 @@ def check():
                  "shared-test-db.shkuratovjony.tcp-msk1.amvera.tech"}
         mark("DB_HOST_KNOWN_CLUSTER",host in allowed)
         mark("DB_NAME_PROJECTS",dbname=="projects")
-        mark("DB_USER_KNOWN",user in ("projectsowner","postgres"))
+        mark("DB_USER_KNOWN",user in ("projectsowner","postgres","sovpali","sovpaliapp"))
+        if user in ("projectsowner","postgres","sovpali","sovpaliapp"): mark("DB_ROLE",user)
         mark("DB_PASSWORD_PRESENT",bool(cfg.get("password")))
-        if host not in allowed or dbname!="projects" or user not in ("projectsowner","postgres") or not cfg.get("password"):
+        if host not in allowed or dbname!="projects" or user not in ("projectsowner","postgres","sovpali","sovpaliapp") or not cfg.get("password"):
             mark("DB_NOT_CONNECTED_SCOPE_GUARD",True)
             if re.fullmatch(r"[a-z0-9.-]{1,120}",host) and ("shared-test-db" in host and ("amvera" in host or "cnpg" in host)):
                 mark("DB_UNRECOGNIZED_INTERNAL_HOST",host)
@@ -65,39 +66,53 @@ def check():
                     if path.is_symlink() or stat.S_IMODE(path.stat().st_mode)!=0o600: raise RuntimeError("Unsafe destination metadata")
                     dest=json.loads(path.read_text())
                     mark("DESTINATION_ALREADY_PREPARED",True)
-                elif can_create_db:
-                    exists=db.execute("SELECT 1 FROM pg_database WHERE datname='sovpali'").fetchone()
-                    if exists: raise RuntimeError("Existing unreviewed sovpali database")
-                    # An isolated logical database inside the existing paid cluster.
-                    db.execute("CREATE DATABASE sovpali")
-                    db.execute("REVOKE CONNECT ON DATABASE sovpali FROM PUBLIC")
-                    db.execute(sql.SQL("GRANT CONNECT ON DATABASE sovpali TO {}").format(sql.Identifier(user)))
-                    dest={"kind":"database","dbname":"sovpali","schema":"public","host":short,"user":user}
-                elif can_create_schema:
-                    # An isolated, newly created namespace if the cluster owner has no CREATEDB.
-                    schema="sovpali_prod"
-                    exists=db.execute("SELECT 1 FROM pg_namespace WHERE nspname=%s",(schema,)).fetchone()
-                    if exists: raise RuntimeError("Existing unreviewed sovpali_prod schema")
-                    db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
-                    db.execute(sql.SQL("REVOKE ALL ON SCHEMA {} FROM PUBLIC").format(sql.Identifier(schema)))
-                    dest={"kind":"schema","dbname":"projects","schema":schema,"host":short,"user":user}
                 else:
                     dest=None
-                    mark("DB_NO_CREATE_PRIVILEGE",True)
+                    # Reuse the pre-existing Sovpali-specific schema and dedicated role.
+                    # Never touch the shared public schema or another application's tables.
+                    for schema in ("sovpali","sovpali_prod"):
+                        row=db.execute("SELECT n.nspowner=(SELECT oid FROM pg_roles WHERE rolname=current_user),has_schema_privilege(current_user,n.oid,'USAGE'),has_schema_privilege(current_user,n.oid,'CREATE') FROM pg_namespace n WHERE n.nspname=%s",(schema,)).fetchone()
+                        if row and row[1] and row[2]:
+                            dest={"kind":"schema","dbname":"projects","schema":schema,"host":short,"user":user}
+                            mark("DESTINATION_EXISTING_SCOPED_SCHEMA",True)
+                            mark("DESTINATION_SCHEMA_OWNED_BY_ROLE",bool(row[0]))
+                            break
+                    if dest is None and can_create_db:
+                        exists=db.execute("SELECT 1 FROM pg_database WHERE datname='sovpali'").fetchone()
+                        if exists: raise RuntimeError("Existing unreviewed sovpali database")
+                        db.execute("CREATE DATABASE sovpali")
+                        db.execute("REVOKE CONNECT ON DATABASE sovpali FROM PUBLIC")
+                        db.execute(sql.SQL("GRANT CONNECT ON DATABASE sovpali TO {}").format(sql.Identifier(user)))
+                        dest={"kind":"database","dbname":"sovpali","schema":"public","host":short,"user":user}
+                    elif dest is None and can_create_schema:
+                        schema="sovpali_prod"
+                        exists=db.execute("SELECT 1 FROM pg_namespace WHERE nspname=%s",(schema,)).fetchone()
+                        if exists: raise RuntimeError("Existing unreviewed sovpali_prod schema")
+                        db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+                        db.execute(sql.SQL("REVOKE ALL ON SCHEMA {} FROM PUBLIC").format(sql.Identifier(schema)))
+                        dest={"kind":"schema","dbname":"projects","schema":schema,"host":short,"user":user}
+                    if dest is None: mark("DB_NO_CREATE_PRIVILEGE",True)
                 if dest:
-                    if dest.get("host")!=short or dest.get("user")!=user or (dest.get("kind"),dest.get("dbname"),dest.get("schema")) not in (("database","sovpali","public"),("schema","projects","sovpali_prod")):
+                    if dest.get("host")!=short or dest.get("user")!=user or (dest.get("kind"),dest.get("dbname"),dest.get("schema")) not in (("database","sovpali","public"),("schema","projects","sovpali_prod"),("schema","projects","sovpali")):
                         raise RuntimeError("Unexpected destination metadata")
                     verify={**local,"dbname":dest["dbname"],"options":"-c search_path="+dest["schema"]}
                     with psycopg.connect(**verify) as target:
                         target.execute("SET TRANSACTION READ ONLY")
                         n=target.execute("SELECT current_database(),current_schema()").fetchone()
                         if n!=(dest["dbname"],dest["schema"]): raise RuntimeError("Target namespace mismatch")
-                        cnt=target.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema=%s AND table_type='BASE TABLE'",(dest["schema"],)).fetchone()[0]
+                        tables=[row[0] for row in target.execute("SELECT table_name FROM information_schema.tables WHERE table_schema=%s AND table_type='BASE TABLE' ORDER BY table_name",(dest["schema"],))]
+                        cnt=len(tables)
+                        nonempty=0
+                        for table in tables:
+                            if table=="settings": continue
+                            if target.execute(sql.SQL("SELECT EXISTS(SELECT 1 FROM {}.{} LIMIT 1)").format(sql.Identifier(dest["schema"]),sql.Identifier(table))).fetchone()[0]: nonempty+=1
+                        mark("DESTINATION_NONEMPTY_BUSINESS_TABLES",nonempty)
+                        if all(re.fullmatch(r"[a-z][a-z0-9_]{0,62}",t) for t in tables): mark("DESTINATION_TABLE_NAMES",",".join(tables))
                         mark("DESTINATION_TABLES",cnt)
                         mark("DESTINATION_KIND",dest["kind"])
                         mark("DESTINATION_NAME",dest["dbname"])
                         mark("DESTINATION_SCHEMA",dest["schema"])
-                        if cnt!=0: raise RuntimeError("Destination not empty; do not overwrite")
+                        if nonempty!=0: raise RuntimeError("Destination contains existing business rows; preserve it")
                     if not path.exists():
                         fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
                         with os.fdopen(fd,"w") as out: json.dump(dest,out)
