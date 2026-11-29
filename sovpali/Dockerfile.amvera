@@ -16,4 +16,4 @@ RUN python fix_admin_template.py && python patch_no_menu_images.py && python pat
 RUN python test_amvera_standby.py
 ENV PYTHONUNBUFFERED=1 TZ=UTC
 ENV SOVPALI_RUNTIME_MODE=standby
-CMD ["python", "amvera_runner.py"]
+CMD ["python", "amvera_preflight.py"]
