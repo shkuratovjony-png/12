@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory() as tmp:
     payload={"candidate_id":2,"email":"receipt@example.ru","intent":"ff12aa22bb33cc44dd55ee66"}
     headers={"X-Telegram-Init-Data":"valid-stub","Origin":"http://localhost"}
     checkout_url="https://checkout.ozon.ru/payment/testorder"
-    env={"WEBHOOK_BASE_URL":"https://one2-1o22.onrender.com"}
+    env={"WEBHOOK_BASE_URL":"https://sovpali.example"}
     with patch.dict(os.environ,env):
         with patch("miniapp_direct_checkout._sales_ready",return_value=True), \
              patch("miniapp_direct_checkout.validate_init_data",return_value=20001), \
@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert missing.get_json()["url"]==checkout_url
             assert "receipt@example.ru" not in str(missing.get_json())
             assert mock_bank.call_count==1
-            assert mock_bank.call_args.args[1:]==("contact",10000,"https://one2-1o22.onrender.com","receipt@example.ru")
+            assert mock_bank.call_args.args[1:]==("contact",10000,"https://sovpali.example","receipt@example.ru")
             again=client.post("/s/app/api/checkout/contact",json=payload,headers=headers)
             assert again.status_code==200,again.get_json()
             assert again.get_json()["reused"] is True
@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert vip.status_code==200,(vip.status_code,vip.get_json())
             assert vip.json["url"]==checkout_url
             assert mock_bank.call_count==2
-            assert mock_bank.call_args.args[1:]==("premium",120000,"https://one2-1o22.onrender.com","vip@example.ru")
+            assert mock_bank.call_args.args[1:]==("premium",120000,"https://sovpali.example","vip@example.ru")
             retry=client.post("/s/app/api/checkout/premium",json=premium,headers=headers)
             assert retry.status_code==200 and retry.json.get("reused")
             assert mock_bank.call_count==2,"Premium must not duplicate bank order"
