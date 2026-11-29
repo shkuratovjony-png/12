@@ -1,0 +1,87 @@
+name: sovpali
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_admin_password
+    secrets:
+      - pg_admin_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    profiles: ["live"]
+    build: ../../sovpali
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: /etc/sovpali/app.env
+        required: false
+        format: raw
+    environment:
+      PORT: "10000"
+      DATABASE_URL: postgresql://sovpali@db:5432/sovpali
+    command:
+      - python
+      - -c
+      - |
+        import os, sys
+        from public_origin import public_origin
+        required = ["BOT_TOKEN", "ADMIN_USERNAME", "ADMIN_PASSWORD", "FLASK_SECRET",
+                    "WEBHOOK_BASE_URL", "WEBHOOK_SECRET", "PGPASSWORD"]
+        mode = os.getenv("OZON_PAY_MODE", "disabled").strip().lower()
+        if mode in ("live", "test"):
+            required.extend(["OZON_PAY_ACCESS_KEY", "OZON_PAY_SECRET_KEY"])
+        missing = [key for key in required if not os.getenv(key, "").strip()]
+        if missing:
+            sys.exit("Missing production settings: " + ", ".join(missing))
+        if not public_origin():
+            sys.exit("WEBHOOK_BASE_URL must be an HTTPS origin")
+        os.execv(sys.executable, [sys.executable, "setup_runner.py"])
+    ports:
+      - "127.0.0.1:${SOVPALI_HTTP_PORT:-10000}:10000"
+    networks:
+      - database
+      - outbound
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import json, sys, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:10000/health", timeout=4) as response:
+              state = json.load(response)
+          sys.exit(0 if state.get("ok") and state.get("bot") else 1)
+      interval: 30s
+      timeout: 6s
+      start_period: 45s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "12m"
+        max-file: "3"
+
+networks:
+  database:
+    internal: true
+  outbound: {}
+
+volumes:
+  pgdata: {}
+
+secrets:
+  pg_admin_password:
+    file: /etc/sovpali/pg-admin-password

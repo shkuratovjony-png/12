@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 import requests
 from flask import abort, make_response, redirect, request, session
+from public_origin import public_origin
 
 API_DEFAULT = "https://payapi.ozon.ru"
 CURRENCY = "643"
@@ -395,12 +396,7 @@ def _csrf_ok():
     origin = request.headers.get("Origin", "").rstrip("/")
     if not origin:
         return True   # Browsers can omit Origin; the form CSRF secret is still required.
-    public = "https://one2-1o22.onrender.com"
-    configured = os.getenv("WEBHOOK_BASE_URL", "").strip().rstrip("/")
-    allowed = {public}
-    if configured.startswith("https://"):
-        allowed.add(configured)
-    return origin in allowed
+    return origin == public_origin()
 
 
 def _html(ready, csrf, message=""):
@@ -626,8 +622,8 @@ def register_ozon_web_checkout(app, ns):
                 app.logger.exception("Could not reserve a bank order")
                 return respond("Создание заказа недоступно. Оплата не начата.", 503)
             try:
-                site_base = os.getenv("WEBHOOK_BASE_URL", "").strip().rstrip("/")
-                if not site_base.startswith("https://") or urlsplit(site_base).hostname != "one2-1o22.onrender.com":
+                site_base = public_origin()
+                if not site_base:
                     raise ValueError("Configured public site URL is missing or invalid")
                 url, payment_id, order_ext_id = _create(order_id, sku, method, amount, site_base)
             except (requests.RequestException, ValueError) as exc:

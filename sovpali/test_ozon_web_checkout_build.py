@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory() as tempdir:
         "OZON_PAY_API_URL": "https://payapi.ozon.ru",
         "OZON_PAY_ACCESS_KEY": "fake-test-id",
         "OZON_PAY_SECRET_KEY": "fake-test-secret",
-        "WEBHOOK_BASE_URL": "https://one2-1o22.onrender.com",
+        "WEBHOOK_BASE_URL": "https://sovpali.example",
         "OZON_PAY_NOTIFICATION_SECRET_KEY": "fake-test-notify",
         # Only the unit test simulates an already verified receipt system.
         # Production keeps this unset until real fiscal automation exists.
@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as tempdir:
             assert json["amount"] == {"currencyCode": "643", "value": "10000"}
             # Fiscalization must be requested for a real card checkout.
             assert json["order"]["enableFiscalization"] is True
-            assert json["redirectUrl"].startswith("https://one2-1o22.onrender.com/")
+            assert json["redirectUrl"].startswith("https://sovpali.example/")
             return Response({"paymentDetails": {"paymentId": "fake-provider-id"},
                              "order": {"item": {"payLink": "https://checkout.ozon.ru/pay/123"}}})
         if url.endswith("/v1/getPaymentDetails"):
@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory() as tempdir:
         assert client.post("/billing/create", data={"csrf": csrf, "sku": "premium", "method": "card"}).status_code == 403
         # Reverse proxy serves HTTPS to browser but may use internal HTTP to Flask.
         r = client.post("/billing/create", data={"csrf": csrf, "sku": "test100", "method": "card"},
-                        headers={"Origin": "https://one2-1o22.onrender.com"})
+                        headers={"Origin": "https://sovpali.example"})
         assert r.status_code == 303, (r.status_code, r.get_data(as_text=True)[:300])
         assert r.headers["Location"] == "https://checkout.ozon.ru/pay/123"
         assert len([x for x in calls if x[0].endswith("/v1/createPayment")]) == 1
@@ -149,7 +149,7 @@ with tempfile.TemporaryDirectory() as tempdir:
             assert payload["items"][0]["type"]=="TYPE_SERVICE"
             assert payload["items"][0]["price"]==payload["amount"]
             assert payload["mode"]=="MODE_FULL"
-            expected_return="https://one2-1o22.onrender.com/billing/return?order="+fiscal_oid+"&mini=1"
+            expected_return="https://sovpali.example/billing/return?order="+fiscal_oid+"&mini=1"
             assert payload["successUrl"]==expected_return
             assert payload["failUrl"]==expected_return
             access=e["OZON_PAY_ACCESS_KEY"]
@@ -164,7 +164,7 @@ with tempfile.TemporaryDirectory() as tempdir:
         raise AssertionError("Unexpected fiscal bank API path: "+path)
     with patch.dict(os.environ,{**e,"SOVPALI_BOT_USERNAME":"SovpaliTestBot"}), patch("ozon_web_checkout._post",side_effect=fiscal_post):
         bank_link, bank_id, ext_id=_create_fiscal(
-            fiscal_oid,"contact",fiscal_amount,"https://one2-1o22.onrender.com","fiscal@example.ru")
+            fiscal_oid,"contact",fiscal_amount,"https://sovpali.example","fiscal@example.ru")
         assert (bank_link,bank_id,ext_id)==(fiscal_url,"bank-fiscal-123",fiscal_ext)
         with db() as conn:
             conn.execute("""INSERT INTO billing_web_orders(
