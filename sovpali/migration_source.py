@@ -30,7 +30,7 @@ LOCK = threading.Lock()
 NONCES = {}
 EXACT_ENV = {
     "BOT_TOKEN", "ADMIN_USERNAME", "ADMIN_PASSWORD", "FLASK_SECRET", "WEBHOOK_SECRET",
-    "OPENAI_API_KEY", "SETUP_SECRET",
+    "OPENAI_API_KEY", "SETUP_SECRET", "SOVPALI_BOT_USERNAME",
 }
 ALLOWED_PREFIXES = ("OZON_PAY_", "SOVPALI_WEB_", "SOVPALI_FISCAL_", "SOVPALI_RECEIPT_", "SOVPALI_AI_", "LIFECYCLE_")
 def auth_key(key):
@@ -41,6 +41,38 @@ def proof(key, body):
 
 # Exact inventory verified in the dedicated Amvera sovpali schema.
 ACTIVE_TABLES = frozenset(["affiliate_codes","affiliate_payout_requests","affiliate_referrals","affiliate_rewards","audit_events","billing_checkout_revocations","billing_checkout_tickets","billing_receipt_contacts","billing_web_orders","cabinet_skipped_candidates","city_aliases","city_hubs","communication_request_deliveries","communication_requests","friend_invite_codes","friend_invite_referrals","intro_orders","intro_participant_locks","lifecycle_prefs","lifecycle_sends","match_offers","pair_direction_locks","profile_city_map","profile_history","profile_photo_uploads","profiles","referral_source_claims","settings","users","web_coach_reports","web_intro_credits","web_premium_memberships","web_product_grants","web_purchase_bindings"])
+
+# Include Sovpali legacy records, but never export the seven Poehali tables.
+LEGACY_TABLES = frozenset(["bot_messages","funnel_state","match_pair_directions","match_push_timezones","match_push_views","match_pushes","natal_profile_data","onboarding_drafts","pair_read_followups","payments","project_admin_campaigns","project_admin_deliveries","project_admin_identities","web_checkout_auth_codes"])
+ACTIVE_TABLES = ACTIVE_TABLES | LEGACY_TABLES
+
+def row_filter(t):
+    if t in ("project_admin_campaigns","project_admin_identities"):
+        return sql.SQL(" WHERE r.project = 'sovpali'")
+    if t == "project_admin_deliveries":
+        return sql.SQL(" WHERE EXISTS (SELECT 1 FROM public.project_admin_campaigns c WHERE c.id=r.campaign AND c.project='sovpali')")
+    return sql.SQL("")
+
+def table_schema(db,t):
+    defaults=db.execute("""SELECT a.attname,pg_get_expr(d.adbin,d.adrelid)
+        FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
+        JOIN pg_namespace n ON n.oid=c.relnamespace
+        JOIN pg_attrdef d ON d.adrelid=c.oid AND d.adnum=a.attnum
+        WHERE n.nspname='public' AND c.relname=%s AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum""",(t,)).fetchall()
+    constraints=db.execute("""SELECT k.conname,k.contype,pg_get_constraintdef(k.oid,true)
+        FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid
+        JOIN pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname='public' AND c.relname=%s ORDER BY k.contype,k.conname""",(t,)).fetchall()
+    indexes=db.execute("""SELECT idx.relname,pg_get_indexdef(i.indexrelid)
+        FROM pg_index i JOIN pg_class c ON c.oid=i.indrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+        JOIN pg_class idx ON idx.oid=i.indexrelid
+        WHERE n.nspname='public' AND c.relname=%s AND i.indisvalid
+        AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid=i.indexrelid)
+        ORDER BY idx.relname""",(t,)).fetchall()
+    triggers=db.execute("""SELECT count(*) FROM pg_trigger g JOIN pg_class c ON c.oid=g.tgrelid
+        JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname=%s AND NOT g.tgisinternal""",(t,)).fetchone()[0]
+    if triggers: raise RuntimeError("Unsupported source trigger")
+    return {"defaults":[list(r) for r in defaults],"constraints":[list(r) for r in constraints],"indexes":[list(r) for r in indexes]}
 
 def export_snapshot(key, frozen, action):
     dsn=os.environ.get("DATABASE_URL","")
@@ -98,7 +130,10 @@ def export_snapshot(key, frozen, action):
         for seq,t,col in seqs:
             if t not in tables: continue
             value,called=db.execute(sql.SQL("SELECT last_value,is_called FROM {}").format(sql.Identifier("public",seq))).fetchone()
-            manifest["sequences"].append({"name":seq,"table":t,"column":col,"last_value":int(value),"is_called":bool(called)})
+            params=db.execute("""SELECT format_type(p.seqtypid,NULL),p.seqstart,p.seqincrement,p.seqmax,p.seqmin,p.seqcache,p.seqcycle
+                FROM pg_sequence p JOIN pg_class c ON c.oid=p.seqrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+                WHERE n.nspname='public' AND c.relname=%s""",(seq,)).fetchone()
+            manifest["sequences"].append({"name":seq,"table":t,"column":col,"last_value":int(value),"is_called":bool(called),"params":list(params)})
         manifest["settings"]={k:v for k,v in os.environ.items()
             if k in EXACT_ENV or k.startswith(ALLOWED_PREFIXES)}
         total=0
@@ -110,9 +145,10 @@ def export_snapshot(key, frozen, action):
                         JOIN pg_namespace n ON n.oid=c.relnamespace
                         WHERE n.nspname='public' AND c.relname=%s AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum""",(t,)).fetchall()
                     if not cols or any(c[4] for c in cols): raise RuntimeError("Unsupported generated column")
-                    count=db.execute(sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier("public",t))).fetchone()[0]
-                    manifest["tables"][t]={"columns":[list(c) for c in cols],"count":count}
-                    q=sql.SQL("COPY (SELECT {} FROM {} AS r ORDER BY to_jsonb(r)::text COLLATE \"C\") TO STDOUT WITH (FORMAT CSV, FORCE_QUOTE *)").format(sql.SQL(",").join(sql.Identifier(c[0]) for c in cols),sql.Identifier("public",t))
+                    where=row_filter(t)
+                    count=db.execute(sql.SQL("SELECT count(*) FROM {} AS r{}").format(sql.Identifier("public",t),where)).fetchone()[0]
+                    manifest["tables"][t]={"columns":[list(c) for c in cols],"count":count,"schema":table_schema(db,t)}
+                    q=sql.SQL("COPY (SELECT {} FROM {} AS r{} ORDER BY to_jsonb(r)::text COLLATE \"C\") TO STDOUT WITH (FORMAT CSV, FORCE_QUOTE *)").format(sql.SQL(",").join(sql.Identifier(c[0]) for c in cols),sql.Identifier("public",t),where)
                     digest=hashlib.sha256()
                     with z.open("tables/"+t+".csv","w") as out,db.cursor().copy(q) as copy:
                         for block in copy:
@@ -155,7 +191,7 @@ def mount_transfer(app,frozen=False):
             return Response(payload,200,content_type="application/octet-stream",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
         except Exception as e:
             # Never log connection strings, SQL values, customer records, or credential details.
-            known={"Unexpected source database","Source identity mismatch","Source table scope mismatch","Cross-project foreign key","Sequence scope mismatch","Unsupported generated column","Snapshot too large","Compressed snapshot too large"}
+            known={"Unexpected source database","Source identity mismatch","Source table scope mismatch","Cross-project foreign key","Sequence scope mismatch","Unsupported generated column","Snapshot too large","Compressed snapshot too large","Unsupported source trigger"}
             reason=str(e) if isinstance(e,RuntimeError) and str(e) in known else type(e).__name__
             print("SOVPALI_MIGRATION_EXPORT_FAILED",reason,flush=True)
             return Response("migration export unavailable",503)
