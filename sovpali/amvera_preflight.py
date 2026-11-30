@@ -25,7 +25,6 @@ def verify_token(env):
 def launch(manifest):
     env=full.runtime_env(manifest)
     if manifest.get("frozen") is not True:raise RuntimeError("SOURCE_NOT_FROZEN")
-    verify_token(env)
     os.environ.update(env)
     # Active entrypoint can no longer import or truncate snapshots.
     mark("ACTIVE_PROCESS_START",len(manifest["tables"]))
@@ -50,7 +49,7 @@ def coordinator(server,key):
         # A previous completed cutover must resume live without reimporting.
         rec=full.marker("final-full")
         if rec:
-            m=full.manifest_for(rec,key);full.runtime_env(m)
+            m=full.manifest_for(rec,key);verify_token(full.runtime_env(m))
             server.shutdown();launch(m);return
         while not state["staged"]:
             try:
@@ -64,13 +63,16 @@ def coordinator(server,key):
         # This is deliberately gated on the authorized freeze of the old source.
         while True:
             try:
+                gate=full.BASE/"activate.json"
+                if not gate.is_file() or gate.is_symlink() or gate.read_text().strip()!="sovpali-cutover-approved-v1":
+                    time.sleep(5);continue
                 r=requests.get(SOURCE_HEALTH,timeout=(6,12),allow_redirects=False)
                 q=r.json() if r.status_code==200 else {}
                 if q.get("mode")=="migration-frozen" and q.get("bot") is False:
                     # Allow old Render replica and in-flight database transactions to drain.
-                    time.sleep(12)
+                    time.sleep(5)
                     m=full.finalize(key)
-                    full.runtime_env(m)
+                    verify_token(full.runtime_env(m))
                     state.update({"mode":"cutover-finalized","error":None})
                     mark("FINAL_SNAPSHOT_VALIDATED",len(m["tables"]))
                     server.shutdown();launch(m);return

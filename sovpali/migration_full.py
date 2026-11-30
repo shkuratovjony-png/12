@@ -45,7 +45,8 @@ def expr(value):
     # These are PostgreSQL catalog definitions from the authenticated source.
     # Reject multiple statements, external namespaces, and commands.
     require(isinstance(value,str) and len(value)<=12000 and not any(x in value for x in (";","--","/*","\x00")),"UNSUPPORTED_DDL_EXPRESSION")
-    require(not re.search(r"\b(?:COPY|ALTER|DROP|TRUNCATE|INSERT|DELETE|UPDATE|GRANT|REVOKE|EXECUTE|SECURITY\s+DEFINER)\b",value,re.I),"UNSAFE_DDL_EXPRESSION")
+    checked=re.sub(r"\bON\s+(?:DELETE|UPDATE)\b","ON_ACTION",value,flags=re.I)
+    require(not re.search(r"\b(?:COPY|ALTER|DROP|TRUNCATE|INSERT|DELETE|UPDATE|GRANT|REVOKE|EXECUTE|SECURITY\s+DEFINER)\b",checked,re.I),"UNSAFE_DDL_EXPRESSION")
     return sql.SQL(re.sub(r'\bpublic\.',"sovpali.",value))
 def check_baseline(db,baseline,known):
     require(set(known)==set(baseline["tables"]),"LOCAL_SCHEMA_CHANGED")
