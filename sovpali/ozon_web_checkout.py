@@ -630,7 +630,7 @@ def register_ozon_web_checkout(app, ns):
                 return respond("Создание заказа недоступно. Оплата не начата.", 503)
             try:
                 site_base = os.getenv("WEBHOOK_BASE_URL", "").strip().rstrip("/")
-                if not site_base.startswith("https://") or urlsplit(site_base).hostname != "one2-1o22.onrender.com":
+                if not site_base.startswith("https://") or urlsplit(site_base).hostname not in ("one2-1o22.onrender.com", "sovpali-test-shkuratovjony.msk1.amvera.tech"):
                     raise ValueError("Configured public site URL is missing or invalid")
                 url, payment_id, order_ext_id = _create(order_id, sku, method, amount, site_base)
             except (requests.RequestException, ValueError) as exc:
