@@ -54,10 +54,22 @@ def _amvera_production_health():
     polling=bool(bot.updater and bot.updater.running)
     active=ready.is_set() and polling and db_ok
     return {'ok':active,'mode':'active-amvera','bot':active,'database':db_ok,
-            'transport':'polling','payments':bool(active and _sales_ready())},(200 if active else 503)
+            'transport':'polling','menu_verified':bool(globals().get('AMVERA_MENU_VERIFIED',False)),'payments':bool(active and _sales_ready())},(200 if active else 503)
 app.view_functions['health']=_amvera_production_health
 
 """+marker,1)
+# Verify actual default and chat-specific Telegram menu settings, not just
+# a successful API setter. No messages are sent to any user.
+anchor="    ready.set()\n"
+assert s.count(anchor)==1,"Unexpected menu sync insertion anchor"
+s=s.replace(anchor,"""    if os.getenv('SOVPALI_TELEGRAM_TRANSPORT')=='polling':
+        try:
+            from amvera_menu_repair import sync_existing
+            globals()['AMVERA_MENU_VERIFIED']=await sync_existing(bot.bot,globals())
+        except Exception as exc:
+            globals()['AMVERA_MENU_VERIFIED']=False
+            print('SOVPALI_MENU SYNC_ERROR',type(exc).__name__,flush=True)
+"""+anchor,1)
 compile(s,"app.py","exec")
 p.write_text(s,encoding="utf-8")
 print("SOVPALI_AMVERA_POLLING_PATCH_OK",flush=True)
