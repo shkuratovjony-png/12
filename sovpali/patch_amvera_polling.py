@@ -1,30 +1,45 @@
-"""Build-time Amvera-specific polling and health wiring. Render remains unchanged."""
+"""Build-time Amvera-specific polling. Locate the real Telegram startup AST."""
 from pathlib import Path
+import ast
 p=Path("app.py")
 s=p.read_text(encoding="utf-8")
-old="""    if BASE_URL:
-        kw={'url':BASE_URL+'/telegram/webhook','drop_pending_updates':False}
-        if WEBHOOK_SECRET: kw['secret_token']=WEBHOOK_SECRET
-        await bot.bot.set_webhook(**kw)
-"""
-new="""    if os.getenv('SOVPALI_TELEGRAM_TRANSPORT')=='polling':
-        if bot.updater is None:
-            raise RuntimeError('Telegram polling updater missing')
-        await bot.updater.start_polling(drop_pending_updates=False,allowed_updates=Update.ALL_TYPES,timeout=20,bootstrap_retries=0)
-        info=await bot.bot.get_webhook_info()
-        if info.url:
-            raise RuntimeError('Telegram webhook not removed')
-        print('SOVPALI_POLLING_STARTED',flush=True)
-    elif BASE_URL:
-        kw={'url':BASE_URL+'/telegram/webhook','drop_pending_updates':False}
-        if WEBHOOK_SECRET: kw['secret_token']=WEBHOOK_SECRET
-        await bot.bot.set_webhook(**kw)
-"""
-assert s.count(old)==1,"Unexpected webhook initialization"
-s=s.replace(old,new)
-old="def webhook():\n"
-assert s.count(old)==1,"Unexpected webhook handler"
-s=s.replace(old,old+"    if os.getenv('SOVPALI_TELEGRAM_TRANSPORT')=='polling': return ('polling enabled',410)\n")
+tree=ast.parse(s)
+starts=[n for n in ast.walk(tree) if isinstance(n,ast.AsyncFunctionDef) and n.name=="start_bot"]
+assert len(starts)==1,"Unexpected bot startup function"
+start=starts[0]
+stmts=[]
+for n in ast.walk(start):
+    if isinstance(n,(ast.Expr,ast.Assign,ast.AnnAssign)):
+        calls=[c for c in ast.walk(n) if isinstance(c,ast.Call) and isinstance(c.func,ast.Attribute) and c.func.attr=="set_webhook"]
+        if calls:stmts.append(n)
+assert len(stmts)==1,"Unexpected set_webhook statement count"
+stmt=stmts[0]
+lines=s.splitlines(keepends=True)
+original=lines[stmt.lineno-1:stmt.end_lineno]
+indent=" "*stmt.col_offset
+assert original[0].startswith(indent),"Unexpected startup indent"
+# Preserve the original registration branch verbatim for any non-Amvera use.
+polling=[
+    "if os.getenv('SOVPALI_TELEGRAM_TRANSPORT')=='polling':",
+    "    if bot.updater is None:",
+    "        raise RuntimeError('Telegram polling updater missing')",
+    "    await bot.updater.start_polling(drop_pending_updates=False,allowed_updates=Update.ALL_TYPES,timeout=20,bootstrap_retries=0)",
+    "    info=await bot.bot.get_webhook_info()",
+    "    if info.url:",
+    "        raise RuntimeError('Telegram webhook not removed')",
+    "    print('SOVPALI_POLLING_STARTED',flush=True)",
+    "else:",
+]
+replacement=[indent+line+"\n" for line in polling]+["    "+line for line in original]
+lines[stmt.lineno-1:stmt.end_lineno]=replacement
+s="".join(lines)
+# Disable the legacy webhook HTTP handler in polling mode.
+tree=ast.parse(s)
+handlers=[n for n in ast.walk(tree) if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=="webhook"]
+assert len(handlers)==1,"Unexpected webhook handler count"
+handler=handlers[0]; first=handler.body[0];lines=s.splitlines(keepends=True)
+lines.insert(first.lineno-1," "*first.col_offset+"if os.getenv('SOVPALI_TELEGRAM_TRANSPORT')=='polling': return ('polling enabled',410)\n")
+s="".join(lines)
 marker="if __name__=='__main__':"
 assert s.count(marker)==1,"Unexpected application main"
 s=s.replace(marker,"""# Final cutover health is read-only and discloses no secret or user data.
