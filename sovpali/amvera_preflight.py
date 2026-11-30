@@ -1,85 +1,91 @@
-"""Owner-authorized read-only migration preflight. No live bot or payment requests."""
-import json
-import os
-import re
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import requests
-import psycopg
-from psycopg.conninfo import conninfo_to_dict
+"""Migration coordinator: health-only until a fresh signed frozen source snapshot
+is restored, then run one live Telegram long-polling instance on Amvera."""
+import json,os,re,sys,time,threading,requests
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+import migration_full as full
 from cryptography.fernet import Fernet
-
-RELEASE = "sovpali-amvera-20261130-v6"
-state = {"complete": False, "database": False, "telegram": False, "ozon_config": False}
-def mark(name, value):
-    print("SOVPALI_PREFLIGHT", name, value, flush=True)
-
-def check():
-    try:
-        from migration_destination import run_initial_import
-        state["database"] = run_initial_import()
-        mark("INITIAL_IMPORT_READY", state["database"])
-    except Exception as e:
-        # Only known, safe uppercase migration error codes; no raw exception text.
-        code=str(e) if isinstance(e,RuntimeError) and re.fullmatch(r"[A-Z_]{3,100}",str(e)) else type(e).__name__
-        mark("IMPORT_ERROR",code)
-    try:
-        token = os.environ.get("BOT_TOKEN", "").strip()
-        if token:
-            r = requests.get("https://api.telegram.org/bot" + token + "/getMe",timeout=(8,15),allow_redirects=False)
-            d = r.json()
-            verified = d.get("ok") is True and d.get("result",{}).get("username","").lower()=="sovpalibot_bot"
-            mark("BOT_IDENTITY_OK", verified)
-            if verified:
-                state["telegram"] = True
-                w = requests.get("https://api.telegram.org/bot"+token+"/getWebhookInfo",timeout=(8,15),allow_redirects=False).json()
-                url = w.get("result",{}).get("url","")
-                mark("WEBHOOK_AT_OLD_RENDER", url.startswith("https://one2-1o22.onrender.com/"))
-                mark("WEBHOOK_EMPTY", not url)
-                mark("WEBHOOK_PENDING_COUNT", int(w.get("result",{}).get("pending_update_count",0)))
-        else:
-            mark("BOT_TOKEN_PRESENT",False)
-    except Exception as e:
-        mark("TELEGRAM_ERROR",type(e).__name__)
-    try:
-        keys=("OZON_PAY_ACCESS_KEY","OZON_PAY_SECRET_KEY","OZON_PAY_NOTIFICATION_SECRET_KEY")
-        state["ozon_config"]=all(os.environ.get(k,"").strip() for k in keys)
-        mark("OZON_KEYS_PRESENT",state["ozon_config"])
-        mark("OZON_MODE_LIVE",os.environ.get("OZON_PAY_MODE","").lower()=="live")
-        mark("FISCAL_RECEIPTS_ENABLED",os.environ.get("SOVPALI_FISCAL_RECEIPTS_ENABLED")=="1")
-        key=os.environ.get("BACKUP_ENCRYPTION_KEY","")
-        Fernet(key.encode("ascii"))
-        mark("BACKUP_KEY_FORMAT_OK",True)
-    except Exception as e:
-        mark("CONFIG_ERROR",type(e).__name__)
-    try:
-        r=requests.get("https://one2-1o22.onrender.com/health",timeout=(10,25),allow_redirects=False)
-        mark("SOURCE_HTTP",r.status_code)
-        if r.ok:
-            d=r.json()
-            mark("SOURCE_BOT_READY",d.get("bot") is True)
-    except Exception as e:
-        mark("SOURCE_ERROR",type(e).__name__)
-    state["complete"]=True
-    mark("COMPLETE_NO_WRITES_NO_PAYMENTS",True)
-
+RELEASE="sovpali-amvera-cutover-v1"
+SOURCE_HEALTH="https://one2-1o22.onrender.com/health"
+state={"mode":"cutover-staging","staged":False,"error":None}
+def mark(k,v=True):print("SOVPALI_CUTOVER",k,v,flush=True)
+def code(e):
+    return str(e) if isinstance(e,RuntimeError) and re.fullmatch(r"[A-Z_]{3,100}",str(e)) else type(e).__name__
+def get_key():
+    key=os.environ.get("BACKUP_ENCRYPTION_KEY","").encode()
+    Fernet(key);return key
+def verify_token(env):
+    token=env["BOT_TOKEN"]
+    r=requests.get("https://api.telegram.org/bot"+token+"/getMe",timeout=(6,15),allow_redirects=False)
+    r.raise_for_status()
+    q=r.json()
+    if not q.get("ok") or q.get("result",{}).get("username","").lower()!="sovpalibot_bot":
+        raise RuntimeError("BOT_IDENTITY_MISMATCH")
+    mark("BOT_IDENTITY_VERIFIED")
+def launch(manifest):
+    env=full.runtime_env(manifest)
+    if manifest.get("frozen") is not True:raise RuntimeError("SOURCE_NOT_FROZEN")
+    verify_token(env)
+    os.environ.update(env)
+    # Active entrypoint can no longer import or truncate snapshots.
+    mark("ACTIVE_PROCESS_START",len(manifest["tables"]))
+    os.execv(sys.executable,[sys.executable,"setup_runner.py"])
 class Health(BaseHTTPRequestHandler):
-    def answer(self, body=True):
-        if self.path not in ("/", "/health"):
-            self.send_error(404)
-            return
-        data=json.dumps({"ok":True,"project":"sovpali","mode":"amvera-preflight","release":RELEASE,
-                         "checks_complete":state["complete"],"bot":False,"payments":False}).encode()
-        self.send_response(200)
-        self.send_header("Content-Type","application/json")
-        self.send_header("Cache-Control","no-store")
-        self.send_header("Content-Length",str(len(data)))
+    def answer(self,body=True):
+        if self.path not in ("/","/health"):
+            self.send_error(503);return
+        payload={"ok":True,"project":"sovpali","release":RELEASE,"mode":state["mode"],
+                 "database":state["staged"],"bot":False,"payments":False,
+                 "staged":state["staged"],"error":state["error"]}
+        data=json.dumps(payload).encode()
+        self.send_response(200);self.send_header("Content-Type","application/json")
+        self.send_header("Content-Length",str(len(data)));self.send_header("Cache-Control","no-store")
         self.end_headers()
-        if body: self.wfile.write(data)
-    def do_GET(self): self.answer()
-    def do_HEAD(self): self.answer(False)
-    def log_message(self,fmt,*args): pass
-if __name__ == "__main__":
-    mark("START",RELEASE)
-    threading.Thread(target=check,daemon=True).start()
-    ThreadingHTTPServer(("0.0.0.0",10000),Health).serve_forever()
+        if body:self.wfile.write(data)
+    def do_GET(self):self.answer()
+    def do_HEAD(self):self.answer(False)
+    def log_message(self,fmt,*args):pass
+def coordinator(server,key):
+    try:
+        # A previous completed cutover must resume live without reimporting.
+        rec=full.marker("final-full")
+        if rec:
+            m=full.manifest_for(rec,key);full.runtime_env(m)
+            server.shutdown();launch(m);return
+        while not state["staged"]:
+            try:
+                m=full.prepare(key)
+                env=full.runtime_env(m);verify_token(env)
+                state.update({"mode":"cutover-ready","staged":True,"error":None})
+                mark("STAGED_AND_VALIDATED",len(m["tables"]))
+            except Exception as e:
+                state["error"]=code(e);mark("STAGE_ERROR",state["error"])
+                time.sleep(20)
+        # This is deliberately gated on the authorized freeze of the old source.
+        while True:
+            try:
+                r=requests.get(SOURCE_HEALTH,timeout=(6,12),allow_redirects=False)
+                q=r.json() if r.status_code==200 else {}
+                if q.get("mode")=="migration-frozen" and q.get("bot") is False:
+                    # Allow old Render replica and in-flight database transactions to drain.
+                    time.sleep(12)
+                    m=full.finalize(key)
+                    full.runtime_env(m)
+                    state.update({"mode":"cutover-finalized","error":None})
+                    mark("FINAL_SNAPSHOT_VALIDATED",len(m["tables"]))
+                    server.shutdown();launch(m);return
+            except Exception as e:
+                state["error"]=code(e);mark("FINALIZE_ERROR",state["error"])
+            time.sleep(8)
+    except Exception as e:
+        state["error"]=code(e);mark("STARTUP_ERROR",state["error"])
+if __name__=="__main__":
+    full.setup_dir()
+    key=get_key()
+    server=ThreadingHTTPServer(("0.0.0.0",10000),Health)
+    mark("COORDINATOR_READY",RELEASE)
+    threading.Thread(target=coordinator,args=(server,key),daemon=True).start()
+    server.serve_forever()
+    server.server_close()
+    # The coordinator execs the active process. Keep the main thread alive if needed.
+    while True:time.sleep(1)

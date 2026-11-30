@@ -1,5 +1,3 @@
-# Initial Amvera rollout: build the real application, run only an isolated readiness probe.
-# Production activation is a separate, verified cutover.
 meta:
   environment: docker
   toolchain:
@@ -8,8 +6,7 @@ build:
   dockerfile: sovpali/Dockerfile.amvera
   skip: false
 run:
-  command: python
-  args: /app/amvera_preflight.py
-  containerPort: 10000
+  containerPort: "10000"
+  servicePort: "80"
   persistenceMount: /data
   singleton: true
