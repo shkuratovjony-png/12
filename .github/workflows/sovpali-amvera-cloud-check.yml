@@ -8,7 +8,7 @@ permissions: {}
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
       - name: Check Amvera management endpoint without authentication
         shell: bash
@@ -21,3 +21,63 @@ jobs:
           test "$code" = 401
           echo "AMVERA_API_REACHABLE_WITHOUT_TIMEWEB"
           echo "NO_CREDENTIALS_NO_PROJECT_DATA_NO_PRODUCTION_CHANGES"
+      - name: Verify live Sovpali endpoints and canonical menu flag
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, urllib.request, urllib.error
+          urls={
+              "amvera_health":"https://sovpali-test-shkuratovjony.msk1.amvera.tech/health",
+              "amvera_miniapp":"https://sovpali-test-shkuratovjony.msk1.amvera.tech/s/app",
+              "amvera_admin":"https://sovpali-test-shkuratovjony.msk1.amvera.tech/admin/login",
+              "render_health":"https://one2-1o22.onrender.com/health",
+          }
+          for label,url in urls.items():
+              try:
+                  with urllib.request.urlopen(url,timeout=12) as res:
+                      print(label, "HTTP",res.status,"FINAL_HOST",urllib.parse.urlsplit(res.url).hostname)
+                      if label=="amvera_health":
+                          data=json.load(res)
+                          print("AMVERA_HEALTH",json.dumps({k:data.get(k) for k in ("ok","mode","bot","database","transport","menu_verified","payments")}))
+              except urllib.error.HTTPError as e:
+                  print(label,"HTTP",e.code)
+              except Exception as e:
+                  print(label,"ERROR",type(e).__name__)
+          PY
+      - name: Verify existing Amvera management access without logging credentials
+        env:
+          AMVERA_MCP_TOKEN: ${{ secrets.AMVERA_MCP_TOKEN }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json,os,urllib.request,urllib.error
+          token=os.environ.get("AMVERA_MCP_TOKEN","")
+          print("AMVERA_MCP_SECRET_PRESENT",bool(token))
+          if not token: raise SystemExit(0)
+          endpoint="https://openmcp.msk1.amvera.ru/mcp"
+          headers={"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/json, text/event-stream"}
+          def call(payload):
+              request=urllib.request.Request(endpoint,data=json.dumps(payload).encode(),headers=headers,method="POST")
+              with urllib.request.urlopen(request,timeout=15) as response:
+                  session=response.headers.get("Mcp-Session-Id")
+                  if session: headers["Mcp-Session-Id"]=session
+                  if response.status==202: return {}
+                  if response.headers.get("Content-Type","").startswith("application/json"):return json.load(response)
+                  for line in response:
+                      if line.startswith(b"data:"):
+                          item=json.loads(line[5:].strip())
+                          if isinstance(item,dict) and item.get("id")==payload.get("id"):return item
+                  return {}
+          try:
+              init=call({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"sovpali-readonly-diagnostics","version":"1"}}})
+              if "result" not in init:
+                  print("AMVERA_MCP_INITIALIZE_FAILED");raise SystemExit(0)
+              headers["MCP-Protocol-Version"]=init["result"].get("protocolVersion","2025-03-26")
+              call({"jsonrpc":"2.0","method":"notifications/initialized"})
+              result=call({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}})
+              print("AMVERA_MCP_TOOLS",json.dumps([tool.get("name") for tool in result.get("result",{}).get("tools",[])]))
+          except urllib.error.HTTPError as e:
+              print("AMVERA_MCP_HTTP_ERROR",e.code)
+          except Exception as e:
+              print("AMVERA_MCP_ERROR",type(e).__name__)
+          PY
