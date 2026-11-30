@@ -39,14 +39,8 @@ def auth_key(key):
 def proof(key, body):
     return hmac.new(auth_key(key),body,hashlib.sha256).hexdigest()
 
-def allowed_tables():
-    names = set()
-    for path in Path(__file__).parent.glob("*.py"):
-        if path.name.startswith(("test_", "migration_")):
-            continue
-        data = path.read_text(encoding="utf-8")
-        names.update(re.findall(r"(?i)\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z][a-z0-9_]{0,62})\s*\(",data))
-    return {n.lower() for n in names}
+# Exact inventory verified in the dedicated Amvera sovpali schema.
+ACTIVE_TABLES = frozenset(["affiliate_codes","affiliate_payout_requests","affiliate_referrals","affiliate_rewards","audit_events","billing_checkout_revocations","billing_checkout_tickets","billing_receipt_contacts","billing_web_orders","cabinet_skipped_candidates","city_aliases","city_hubs","communication_request_deliveries","communication_requests","friend_invite_codes","friend_invite_referrals","intro_orders","intro_participant_locks","lifecycle_prefs","lifecycle_sends","match_offers","pair_direction_locks","profile_city_map","profile_history","profile_photo_uploads","profiles","referral_source_claims","settings","users","web_coach_reports","web_intro_credits","web_premium_memberships","web_product_grants","web_purchase_bindings"])
 
 def export_snapshot(key, frozen, action):
     dsn=os.environ.get("DATABASE_URL","")
@@ -64,13 +58,17 @@ def export_snapshot(key, frozen, action):
         name,role,ver=db.execute("SELECT current_database(),current_user,current_setting('server_version_num')").fetchone()
         if (name,role)!=(SOURCE_DB,SOURCE_ROLE) or int(ver)//10000!=16:
             raise RuntimeError("Source identity mismatch")
-        tables=[r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name")]
-        unknown=sorted(set(tables)-allowed_tables())
-        if unknown and all(re.fullmatch(r"[a-z][a-z0-9_]{0,62}",n) for n in unknown):
-            print("SOVPALI_SOURCE_UNREVIEWED_TABLES",",".join(unknown),flush=True)
-        print("SOVPALI_SOURCE_TABLE_COUNT",len(tables),flush=True)
-        if not {"users","profiles","settings"}.issubset(tables) or unknown:
+        all_tables=[r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name")]
+        excluded=sorted(set(all_tables)-ACTIVE_TABLES)
+        missing=sorted(ACTIVE_TABLES-set(all_tables))
+        print("SOVPALI_SOURCE_TABLE_COUNT",len(all_tables),flush=True)
+        if excluded and all(re.fullmatch(r"[a-z][a-z0-9_]{0,62}",n) for n in excluded):
+            print("SOVPALI_EXCLUDED_TABLE_METADATA",",".join(excluded),flush=True)
+        if missing:
+            print("SOVPALI_MISSING_ACTIVE_TABLES",",".join(missing),flush=True)
             raise RuntimeError("Source table scope mismatch")
+        tables=sorted(ACTIVE_TABLES)
+        print("SOVPALI_ACTIVE_TABLE_COUNT",len(tables),flush=True)
         if action=="probe":
             info={"kind":"sovpali-probe-v1","frozen":frozen,"tables":tables,"version":int(ver)}
             return Fernet(key).encrypt(json.dumps(info,separators=(",",":")).encode())
@@ -84,7 +82,9 @@ def export_snapshot(key, frozen, action):
              JOIN pg_class b ON b.oid=k.confrelid JOIN pg_namespace bn ON bn.oid=b.relnamespace
              WHERE k.contype='f' AND an.nspname='public' ORDER BY 1,2,3""").fetchall()
         for a,b_schema,b in edges:
-            if a not in tables or b_schema!="public" or b not in tables:
+            if a not in tables:
+                continue
+            if b_schema!="public" or b not in tables:
                 raise RuntimeError("Cross-project foreign key")
             manifest["foreign_keys"].append([a,b])
         seqs=db.execute("""SELECT s.relname,t.relname,a.attname
@@ -96,7 +96,7 @@ def export_snapshot(key, frozen, action):
              WHERE s.relkind='S' AND n.nspname='public' AND tn.nspname='public'
              ORDER BY 1""").fetchall()
         for seq,t,col in seqs:
-            if t not in tables: raise RuntimeError("Sequence scope mismatch")
+            if t not in tables: continue
             value,called=db.execute(sql.SQL("SELECT last_value,is_called FROM {}").format(sql.Identifier("public",seq))).fetchone()
             manifest["sequences"].append({"name":seq,"table":t,"column":col,"last_value":int(value),"is_called":bool(called)})
         manifest["settings"]={k:v for k,v in os.environ.items()
