@@ -109,7 +109,7 @@ def register_miniapp_checkout(app,ns):
                 return reply({"message":"Не удалось создать заказ. Деньги не списаны."},503)
             try:
                 base=os.getenv("WEBHOOK_BASE_URL","").strip().rstrip("/")
-                if not base.startswith("https://") or urlsplit(base).hostname!="one2-1o22.onrender.com":
+                if not base.startswith("https://") or urlsplit(base).hostname not in ("one2-1o22.onrender.com", "sovpali-test-shkuratovjony.msk1.amvera.tech"):
                     raise ValueError("Invalid public payment domain")
                 # Fiscal order carries the actual buyer receipt email and item.
                 url,payment_id,order_ext_id=_create_fiscal(order_id,"contact",10000,base,email)
@@ -199,7 +199,7 @@ def register_miniapp_checkout(app,ns):
                 return reply({"message":"Не удалось создать заказ. Деньги не списаны."},503)
             try:
                 base=os.getenv("WEBHOOK_BASE_URL","").strip().rstrip("/")
-                if not base.startswith("https://") or urlsplit(base).hostname!="one2-1o22.onrender.com":
+                if not base.startswith("https://") or urlsplit(base).hostname not in ("one2-1o22.onrender.com", "sovpali-test-shkuratovjony.msk1.amvera.tech"):
                     raise ValueError("Invalid public payment domain")
                 url,payment_id,order_ext_id=_create_fiscal(order_id,"premium",120000,base,email)
                 app.logger.info("[billing] Ozon hosted premium checkout domain=%s",urlsplit(url).hostname)
@@ -313,7 +313,7 @@ def register_miniapp_checkout(app,ns):
         elif ns.get("web_premium_active",lambda _:False)(uid):
             return reply({"message":"Premium уже активен."},409)
         base=os.getenv("WEBHOOK_BASE_URL","").strip().rstrip("/")
-        if not base.startswith("https://") or urlsplit(base).hostname!="one2-1o22.onrender.com":
+        if not base.startswith("https://") or urlsplit(base).hostname not in ("one2-1o22.onrender.com", "sovpali-test-shkuratovjony.msk1.amvera.tech"):
             return reply({"message":"Платёжный сервис временно недоступен."},503)
         token=secrets.token_hex(16)
         with db() as c:
