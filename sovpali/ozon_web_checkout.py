@@ -56,6 +56,22 @@ def _api_base():
         return ""
 
 
+def _public_payment_origin():
+    """Only an explicitly configured HTTPS origin; Amvera production is pinned."""
+    raw = os.getenv("WEBHOOK_BASE_URL", "").strip().rstrip("/")
+    try:
+        p = urlsplit(raw)
+        if p.scheme != "https" or not p.hostname or p.username or p.password or p.port or p.path or p.query or p.fragment:
+            return ""
+    except ValueError:
+        return ""
+    if os.getenv("SOVPALI_TELEGRAM_TRANSPORT") == "polling":
+        canonical = "https://sovpali-test-shkuratovjony.msk1.amvera.tech"
+        if raw != canonical or os.getenv("PUBLIC_URL", "").strip().rstrip("/") != canonical:
+            return ""
+    return raw
+
+
 def _ready():
     return (_mode() in ("live", "test") and bool(_api_base()) and
             bool(os.getenv("OZON_PAY_ACCESS_KEY", "").strip()) and
@@ -71,7 +87,8 @@ def _sales_ready():
     integration has been independently tested with the merchant's legal status.
     """
     return (_ready() and
-            os.getenv("SOVPALI_FISCAL_RECEIPTS_ENABLED", "0").strip() == "1")
+            os.getenv("SOVPALI_FISCAL_RECEIPTS_ENABLED", "0").strip() == "1" and
+            (os.getenv("SOVPALI_TELEGRAM_TRANSPORT") != "polling" or bool(_public_payment_origin())))
 
 
 def _sign(value):
@@ -151,6 +168,8 @@ def _post(path, payload):
 
 def _create(order_id, sku, method, amount_kopecks, site_base):
     """Ozon /v1/createPayment, using distinct payment and order extIds."""
+    if os.getenv("SOVPALI_TELEGRAM_TRANSPORT") == "polling" and (not site_base or site_base != _public_payment_origin()):
+        raise ValueError("Noncanonical payment origin")
     access = os.getenv("OZON_PAY_ACCESS_KEY", "").strip()
     ext_id = "sovpali-" + order_id
     order_ext_id = "sovpali-order-" + order_id
@@ -209,6 +228,8 @@ def _create_fiscal(order_id, sku, amount_kopecks, site_base, receipt_email):
     received HTTP 400 / provider code 3. A fiscalized createOrder is the
     supported alternate flow used by our Poekhali course checkout.
     """
+    if os.getenv("SOVPALI_TELEGRAM_TRANSPORT") == "polling" and (not site_base or site_base != _public_payment_origin()):
+        raise ValueError("Noncanonical payment origin")
     if sku not in ("contact", "premium") or PRODUCTS[sku]["price"] * 100 != amount_kopecks:
         raise ValueError("Unexpected fiscal product or amount")
     if not isinstance(receipt_email, str) or not 5 <= len(receipt_email) <= 120:
@@ -398,12 +419,8 @@ def _csrf_ok():
     origin = request.headers.get("Origin", "").rstrip("/")
     if not origin:
         return True   # Browsers can omit Origin; the form CSRF secret is still required.
-    public = "https://one2-1o22.onrender.com"
-    configured = os.getenv("WEBHOOK_BASE_URL", "").strip().rstrip("/")
-    allowed = {public}
-    if configured.startswith("https://"):
-        allowed.add(configured)
-    return origin in allowed
+    configured = _public_payment_origin()
+    return bool(configured) and origin == configured
 
 
 def _html(ready, csrf, message=""):
@@ -629,8 +646,8 @@ def register_ozon_web_checkout(app, ns):
                 app.logger.exception("Could not reserve a bank order")
                 return respond("Создание заказа недоступно. Оплата не начата.", 503)
             try:
-                site_base = os.getenv("WEBHOOK_BASE_URL", "").strip().rstrip("/")
-                if not site_base.startswith("https://") or urlsplit(site_base).hostname not in ("one2-1o22.onrender.com", "sovpali-test-shkuratovjony.msk1.amvera.tech"):
+                site_base = _public_payment_origin()
+                if not site_base:
                     raise ValueError("Configured public site URL is missing or invalid")
                 url, payment_id, order_ext_id = _create(order_id, sku, method, amount, site_base)
             except (requests.RequestException, ValueError) as exc:

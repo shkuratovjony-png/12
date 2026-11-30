@@ -70,6 +70,10 @@ s=s.replace(anchor,"""    if os.getenv('SOVPALI_TELEGRAM_TRANSPORT')=='polling':
             globals()['AMVERA_MENU_VERIFIED']=False
             print('SOVPALI_MENU SYNC_ERROR',type(exc).__name__,flush=True)
 """+anchor,1)
+s=s.replace(anchor,anchor+"""    if os.getenv('SOVPALI_TELEGRAM_TRANSPORT')=='polling':
+        from amvera_payment_audit import audit_pending
+        threading.Thread(target=audit_pending,args=(db,),daemon=True,name='amvera-payment-audit').start()
+""",1)
 compile(s,"app.py","exec")
 p.write_text(s,encoding="utf-8")
 print("SOVPALI_AMVERA_POLLING_PATCH_OK",flush=True)

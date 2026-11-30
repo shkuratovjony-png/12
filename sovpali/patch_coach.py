@@ -49,7 +49,7 @@ async def coachtest_command(update,ctx):
             '💌 Пока нет подтверждённого взаимного знакомства, для которого '
             'можно повторить приглашение в конструктор. Сначала отправь запрос '
             'на знакомство и дождись согласия второго человека.\n\n'
-            'Демо без анкеты: https://one2-1o22.onrender.com/coach/demo'
+            f'Демо без анкеты: {PAIR_WEB_BASE_URL}/coach/demo'
         )
 
 bot.add_handler(CommandHandler('coachtest',coachtest_command))

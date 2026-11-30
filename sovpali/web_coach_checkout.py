@@ -162,7 +162,8 @@ def register_web_coach(app,ns):
         if not live():abort(503)
         if request.content_length and request.content_length>3500:abort(413)
         origin=request.headers.get("Origin","").rstrip("/")
-        if origin and origin!="https://one2-1o22.onrender.com":
+        from ozon_web_checkout import _public_payment_origin
+        if origin and origin!=_public_payment_origin():
             abort(403)
         if request.headers.get("Sec-Fetch-Site","") not in ("","same-origin","none"):
             abort(403)
