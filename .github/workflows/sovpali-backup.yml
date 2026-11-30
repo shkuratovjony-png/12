@@ -4,17 +4,14 @@ on:
   schedule:
     - cron: '20 7 * * *'
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/sovpali-backup.yml'
 
 permissions:
   contents: write
   id-token: write
 
 env:
-  BACKUP_URL: https://one2-1o22.onrender.com/internal/github-backup
-  LIFECYCLE_URL: https://one2-1o22.onrender.com/internal/lifecycle-run
+  BACKUP_URL: https://sovpali-test-shkuratovjony.msk1.amvera.tech/internal/github-backup
+  LIFECYCLE_URL: https://sovpali-test-shkuratovjony.msk1.amvera.tech/internal/lifecycle-run
 
 jobs:
   backup:
@@ -35,7 +32,7 @@ jobs:
           echo "::add-mask::$TOKEN"
           echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
 
-      # This call also wakes a sleeping free Render service before the backup.
+      # Run the scheduled lifecycle check on the active Amvera service.
       - name: Wake daily lifecycle funnels
         continue-on-error: true
         shell: bash
