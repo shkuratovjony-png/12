@@ -51,6 +51,7 @@ def allowed_tables():
 def export_snapshot(key, frozen, action):
     dsn=os.environ.get("DATABASE_URL","")
     cfg=conninfo_to_dict(dsn)
+    print("SOVPALI_SOURCE_SCOPE", "db",cfg.get("dbname")==SOURCE_DB,"role",cfg.get("user")==SOURCE_ROLE,"host",cfg.get("host","").startswith(SOURCE_HOST_PREFIX),flush=True)
     if cfg.get("dbname")!=SOURCE_DB or cfg.get("user")!=SOURCE_ROLE or not cfg.get("host","").startswith(SOURCE_HOST_PREFIX):
         raise RuntimeError("Unexpected source database")
     with psycopg.connect(dsn,connect_timeout=10) as db:
@@ -64,7 +65,11 @@ def export_snapshot(key, frozen, action):
         if (name,role)!=(SOURCE_DB,SOURCE_ROLE) or int(ver)//10000!=16:
             raise RuntimeError("Source identity mismatch")
         tables=[r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name")]
-        if not {"users","profiles","settings"}.issubset(tables) or set(tables)-allowed_tables():
+        unknown=sorted(set(tables)-allowed_tables())
+        if unknown and all(re.fullmatch(r"[a-z][a-z0-9_]{0,62}",n) for n in unknown):
+            print("SOVPALI_SOURCE_UNREVIEWED_TABLES",",".join(unknown),flush=True)
+        print("SOVPALI_SOURCE_TABLE_COUNT",len(tables),flush=True)
+        if not {"users","profiles","settings"}.issubset(tables) or unknown:
             raise RuntimeError("Source table scope mismatch")
         if action=="probe":
             info={"kind":"sovpali-probe-v1","frozen":frozen,"tables":tables,"version":int(ver)}
@@ -150,7 +155,9 @@ def mount_transfer(app,frozen=False):
             return Response(payload,200,content_type="application/octet-stream",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
         except Exception as e:
             # Never log connection strings, SQL values, customer records, or credential details.
-            print("SOVPALI_MIGRATION_EXPORT_FAILED",type(e).__name__,flush=True)
+            known={"Unexpected source database","Source identity mismatch","Source table scope mismatch","Cross-project foreign key","Sequence scope mismatch","Unsupported generated column","Snapshot too large","Compressed snapshot too large"}
+            reason=str(e) if isinstance(e,RuntimeError) and str(e) in known else type(e).__name__
+            print("SOVPALI_MIGRATION_EXPORT_FAILED",reason,flush=True)
             return Response("migration export unavailable",503)
         finally:
             LOCK.release()
