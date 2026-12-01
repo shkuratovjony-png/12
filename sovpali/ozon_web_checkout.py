@@ -121,7 +121,7 @@ def _post(path, payload):
     except requests.RequestException as exc:
         print("OZON_API_TRANSPORT_ERROR",path,type(exc).__name__,round(time.monotonic()-started,3),flush=True)
         raise
-    print("OZON_API_HTTP",path,response.status_code,round(time.monotonic()-started,3),flush=True)
+    print("OZON_API_HTTP",path,getattr(response,"status_code","unknown"),round(time.monotonic()-started,3),flush=True)
     try:
         response.raise_for_status()
     except requests.HTTPError:
