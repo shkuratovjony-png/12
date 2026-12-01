@@ -33,6 +33,13 @@ HOUR=3600000
 DAY=24*HOUR
 MONTHS=('2026-09','2026-10','2026-11')
 VARIANTS=('G2','G1','G3')
+COST_STRESS='G2_double_costs'
+
+
+def fixed_continuous_configs():
+    """Prespecified protocol comparison, never a search for a winner."""
+    return {**{v:engine.Config(variant=v) for v in VARIANTS},
+            COST_STRESS:engine.Config(variant='G2',fee=.00110,slip=.00070)}
 
 
 def ms(text):
@@ -228,6 +235,22 @@ def save_replay(folder,result):
     for name in('trades','fills','equity','monthly'):save_csv(folder/(name+'.csv'),result[name])
 
 
+def add_monthly_costs(result):
+    """Actual modeled fill fees by month, including entry fees on open trades."""
+    fees=defaultdict(float)
+    for fill in result['fills']:fees[engine.iso(fill['bar_start'])[:7]]+=fill['fee']
+    for row in result['monthly']:
+        row['fees_usdt']=fees[row['month']]
+        row['funding_status']='before_funding'
+
+
+def compact_summary(summary):
+    return {key:summary[key] for key in ('variant','initial_equity','final_equity','return_pct',
+            'max_drawdown_close_pct','trade_stats','long_stats','short_stats','funding_status',
+            'funding_cashflow','fees_per_fill','adverse_slippage_per_fill','forced_data_end_stats',
+            'forced_sample_end_stats')}
+
+
 def origin_coverage(symbol,bars,records):
     """Signal-origin coverage, not a claim that missing prehistory is absent."""
     first={}
@@ -327,15 +350,22 @@ def main(argv=None):
         'warning':'Origins outside available prehistory cannot be reconstructed or counted as observed. First-pivot flag is a visible initialization-risk proxy, not a proof of complete wave ancestry.',
         'september':'Only 10 days of initial history; initial state still left-censored',
         'november':'Up to 71 days before November 1, 101 days total by December 1; listing-specific shorter histories remain explicit'})
-    summaries={};continuous_months={};fresh={};funding_reports={}
-    for variant in VARIANTS:
-        result=engine.replay(frames,events,engine.Config(variant=variant),QUARTER_START,QUARTER_END-HOUR,60,None)
+    summaries={};continuous_months={};fresh={};funding_reports={};stress_summary=None
+    continuous_configs=fixed_continuous_configs()
+    for label,cfg in continuous_configs.items():
+        result=engine.replay(frames,events,cfg,QUARTER_START,QUARTER_END-HOUR,60,None)
         result['summary'].update({'comparison':'continuous quarter, no month-boundary reset',
-                                  'engine_sha256':FROZEN_ENGINE_SHA256,'funding_applied':False})
-        save_replay(args.output/'continuous'/variant,result)
-        summaries[variant]=result['summary'];continuous_months[variant]=result['monthly']
-        slice_=fresh_mtm_slice(result);save_csv(args.output/'continuous'/variant/'fresh_nov22_30_equity.csv',slice_.pop('curve'))
-        fresh[variant]=slice_;funding_reports[variant]=funding_coverage(result,funding)
+                                  'engine_sha256':FROZEN_ENGINE_SHA256,'funding_applied':False,
+                                  'result_label':label,'primary_result':label=='G2',
+                                  'diagnostic_only':label!='G2',
+                                  'cost_scenario':'double modeled fee and slippage' if label==COST_STRESS else 'standard'})
+        add_monthly_costs(result)
+        save_replay(args.output/'continuous'/label,result)
+        if label==COST_STRESS:stress_summary=result['summary']
+        else:summaries[label]=result['summary']
+        continuous_months[label]=result['monthly']
+        slice_=fresh_mtm_slice(result);save_csv(args.output/'continuous'/label/'fresh_nov22_30_equity.csv',slice_.pop('curve'))
+        fresh[label]=slice_;funding_reports[label]=funding_coverage(result,funding)
     save_json(args.output/'fresh_nov22_30_continuous_mtm.json',fresh)
     save_json(args.output/'continuous_funding_coverage.json',funding_reports)
     # Recompute cold starts with the SAME merged raw source, before funding.
@@ -353,6 +383,7 @@ def main(argv=None):
             result=engine.replay(cold_frames,cold_events,engine.Config(variant=variant),a,b-HOUR,60,None)
             result['summary'].update({'comparison':'monthly cold start; independent initial1000; 10-day warmup',
                                       'engine_sha256':FROZEN_ENGINE_SHA256,'funding_applied':False})
+            add_monthly_costs(result)
             save_replay(args.output/'monthly_coldstart'/month/variant,result)
             cold_summaries[month+':'+variant]=result['summary']
             cont=next(r for r in continuous_months[variant] if r['month']==month)
@@ -360,15 +391,45 @@ def main(argv=None):
                                'continuous_start_equity':cont['start_equity'],'continuous_end_equity':cont['end_equity'],
                                'continuous_pnl_mtm':cont['pnl_mtm'],'continuous_return_pct':cont['return_pct'],
                                'continuous_closed_trades':cont['closed_trades'],
+                               'continuous_fees_usdt':cont['fees_usdt'],
                                'coldstart_start_equity':1000,'coldstart_end_equity':result['summary']['final_equity'],
                                'coldstart_return_pct':result['summary']['return_pct'],
                                'coldstart_closed_trades':result['summary']['trade_stats']['trades'],
+                               'coldstart_fees_usdt':result['summary']['trade_stats']['fees'],
                                'funding_status':'both before funding','comparison_note':'state/history/balance reset differs; no winning convention selected'})
         print(json.dumps({'phase':'coldstart_comparison_complete','month':month,'symbols':len(cold_frames),
                           'elapsed_seconds':round(time.monotonic()-started,2)}),flush=True)
     save_csv(args.output/'continuous_vs_monthly_coldstart.csv',comparison)
     save_json(args.output/'all_summaries.json',{'continuous':summaries,'monthly_coldstart':cold_summaries,
+                                             'continuous_cost_stress':stress_summary,
+                                             'stress_tests':{COST_STRESS:{**stress_summary,
+                                                 'monthly_mtm':continuous_months[COST_STRESS],
+                                                 'fresh_nov22_30_mtm':fresh[COST_STRESS]}},
                                              'fresh_continuous_mtm':fresh,'comparison':comparison})
+    compact_continuous={}
+    for label,summary in [*summaries.items(),(COST_STRESS,stress_summary)]:
+        coverage=funding_reports[label]
+        compact_continuous[label]={**compact_summary(summary),'primary_result':label=='G2',
+                                   'diagnostic_only':label!='G2','monthly_mtm':continuous_months[label],
+                                   'fresh_nov22_30_mtm':fresh[label],
+                                   'funding_coverage':{key:coverage[key] for key in(
+                                       'primary_results','required_held_symbol_months','available_held_symbol_months',
+                                       'cached_records_for_required_symbol_months','status','historical_schedule_completeness_proven')},
+                                   'missing_funding_symbol_months_count':len(coverage['missing_held_symbol_months']),
+                                   'missing_funding_examples':coverage['missing_held_symbol_months'][:10]}
+    save_json(args.output/'report_comparison.json',{
+        'engine_sha256':FROZEN_ENGINE_SHA256,'primary':'G2','no_champion_selected':True,
+        'funding_status':'all comparable replays before funding; no partial rates mixed in',
+        'coverage':{key:merge[key] for key in('source_symbols','included_symbols','excluded_symbols','total_merged_bars')},
+        'initial_state_limitation':'September still has only 10-day warmup; November has up to 71 days prior history',
+        'continuous':compact_continuous,
+        'stress_tests':{COST_STRESS:compact_continuous[COST_STRESS]},
+        'monthly_coldstart':{key:compact_summary(value) for key,value in cold_summaries.items()},
+        'continuous_vs_coldstart':comparison,'parent_origin_coverage_by_month':origin_stats,
+        'cost_stress':{'label':COST_STRESS,'diagnostic_only':True,'scope':'continuous quarter only',
+                       'fee_per_fill':.00110,'adverse_slippage_per_fill':.00070,
+                       'all_other_parameters_identical_to_G2':True,
+                       'predeclared':'same double-cost scenario as original protocol/local pilot; not tuned to quarter P&L'}})
     cloud_refs={}
     for month in MONTHS:
         for variant in VARIANTS:
@@ -384,7 +445,9 @@ def main(argv=None):
         'source_bundle_created_at_utc':source.bundle.get('created_at_utc'),
         'all_three_source_periods_complete':True,'warmup_start':WARMUP_START,'start':QUARTER_START,'end_exclusive':QUARTER_END,
         'parent_minutes':240,'child_minutes':60,'directions':[1,-1],'variants':list(VARIANTS),'primary':'G2',
-        'configs':{v:asdict(engine.Config(variant=v)) for v in VARIANTS},
+        'configs':{label:asdict(cfg) for label,cfg in continuous_configs.items()},
+        'cost_stress':{'label':COST_STRESS,'diagnostic_only':True,'primary_G2_unchanged':True,
+                       'fee':.00110,'slip':.00070,'scope':'continuous quarter only'},
         'symbols':len(frames),'merged_bars':merge['total_merged_bars'],'funding_applied':False,
         'state':'no month-boundary signal/pivot/position/balance reset in primary quarter',
         'monthly_comparison':'same merged data source; independent 1000 per month, 10-day warmup; before funding',

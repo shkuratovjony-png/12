@@ -14,6 +14,8 @@ import hashlib
 import io
 import tempfile
 import zipfile
+import math
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -52,6 +54,52 @@ def exclusion_reasons(report, symbol):
     return {reason['reason']
             for excluded in report.get('exclusions', []) if excluded['symbol'] == symbol
             for reason in excluded.get('reasons', [])}
+
+
+def run_fixed_cost_stress_check(module):
+    """Predeclared stress changes costs only; independently verify cash math.
+
+    Do not assert stress must always have lower P&L: a different cost filter
+    or risk-based size can change the set/quantity of executed trades.
+    """
+    configs = module.fixed_continuous_configs()
+    assert set(configs) == {'G2', 'G1', 'G3', 'G2_double_costs'}
+    baseline, stress = configs['G2'], configs['G2_double_costs']
+    base_values, stress_values = asdict(baseline), asdict(stress)
+    changed = {key for key in base_values if base_values[key] != stress_values[key]}
+    assert changed == {'fee', 'slip'}, ('stress changes unrelated parameters', changed)
+    assert stress.variant == baseline.variant == 'G2'
+    assert stress.fee == 2 * baseline.fee == .00110
+    assert stress.slip == 2 * baseline.slip == .00070
+    bars = [module.engine.Bar(T0, 100, 101, 99, 100, 1000),
+            module.engine.Bar(T0 + HOUR, 120, 121, 119, 120, 1000)]
+    event = {'kind': 'entry', 'entry_time': T0, 'known_at': T0,
+             'side': 1, 'setup_id': 'manual_cost_accounting',
+             'parent_degree': 4, 'child_degree': 2, 'target': 200,
+             'sl_g1': 90, 'sl_g2': 90, 'sl_g3': 90,
+             'child_origin': 95, 'w2_price': 96}
+    for name in ('G2', 'G2_double_costs'):
+        cfg = configs[name]
+        result = module.engine.replay({'XUSDT': bars}, {'XUSDT': [event]}, cfg,
+                                       T0, T0 + HOUR, 60)
+        assert len(result['trades']) == 1 and len(result['fills']) == 2
+        enter, exit_ = result['fills']
+        assert enter['kind'] == 'entry' and exit_['kind'] == 'end_of_sample'
+        qty = enter['qty']
+        entry_price, exit_price = 100 * (1 + cfg.slip), 120 * (1 - cfg.slip)
+        fees = qty * (entry_price + exit_price) * cfg.fee
+        expected_pnl = qty * (exit_price - entry_price) - fees
+        for actual, expected, label in (
+            (enter['price'], entry_price, 'adverse entry'),
+            (exit_['price'], exit_price, 'adverse exit'),
+            (exit_['qty'], qty, 'whole remainder quantity'),
+            (sum(f['fee'] for f in result['fills']), fees, 'both execution fees'),
+            (result['trades'][0]['pnl_net'], expected_pnl, 'trade net P&L'),
+            (result['summary']['final_equity'], 1000 + expected_pnl, 'final cash'),
+        ):
+            assert math.isclose(actual, expected, rel_tol=1e-10, abs_tol=1e-8), (name, label, actual, expected)
+        assert result['summary']['funding_status'] == 'before_funding'
+    return 'fixed_G2_double_costs_changes_only_fee_slip_and_matches_manual_fill_accounting'
 
 
 def run_full_bundle_contract_check(module):
@@ -116,6 +164,17 @@ def run_full_bundle_contract_check(module):
         fresh = json.loads((output / 'fresh_nov22_30_continuous_mtm.json').read_text())
         assert all(r['pnl_mtm'] == 0 and r['return_pct'] == 0
                    and r['start_equity'] == r['end_equity'] == 1000 for r in fresh.values())
+        report = json.loads((output / 'report_comparison.json').read_text())
+        assert report['primary'] == 'G2' and report['no_champion_selected'] is True
+        diagnostic = report['continuous']['G2_double_costs']
+        assert diagnostic['primary_result'] is False and diagnostic['diagnostic_only'] is True
+        assert diagnostic['variant'] == 'G2' and diagnostic['funding_status'] == 'before_funding'
+        assert [r['month'] for r in diagnostic['monthly_mtm']] == list(module.MONTHS)
+        assert all(r['fees_usdt'] == 0 and r['funding_status'] == 'before_funding'
+                   for r in diagnostic['monthly_mtm'])
+        assert report['cost_stress']['label'] == 'G2_double_costs'
+        assert report['cost_stress']['diagnostic_only'] is True
+        assert report['cost_stress']['all_other_parameters_identical_to_G2'] is True
     return 'full_bundle_wrapper_2424_flat_bars_regenerates_events_ignores_poisoned_old_cache'
 
 
@@ -159,6 +218,7 @@ def run_merge_checks(module):
     assert 'internal_gap_after_merge' in exclusion_reasons(report, 'XUSDT'), ('wrong gap exclusion cause', report)
     checked.append('internal_hour_gap_excludes_symbol_retains_unaffected_control')
     checked.append(run_full_bundle_contract_check(module))
+    checked.append(run_fixed_cost_stress_check(module))
     return {'status': 'passed', 'check_count': len(checked), 'checks': checked}
 
 
