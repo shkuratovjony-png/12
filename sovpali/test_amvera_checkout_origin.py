@@ -5,7 +5,7 @@ import sys
 import tempfile
 
 old = "https://one2-1o22.onrender.com"
-new = "https://sovpali-test-shkuratovjony.msk1.amvera.tech"
+new = "https://digital-skill.ru"
 for name in ("test_miniapp_direct_checkout_build.py", "test_checkout_bridge_build.py",
              "test_ozon_web_checkout_build.py"):
     original = Path(name).read_text(encoding="utf-8")

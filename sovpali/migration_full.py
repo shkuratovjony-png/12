@@ -11,7 +11,7 @@ CORE=frozenset("affiliate_codes affiliate_payout_requests affiliate_referrals af
 LEGACY=frozenset("bot_messages funnel_state match_pair_directions match_push_timezones match_push_views match_pushes natal_profile_data onboarding_drafts pair_read_followups payments project_admin_campaigns project_admin_deliveries project_admin_identities web_checkout_auth_codes".split())
 EXPECTED=CORE|LEGACY
 BASE=m.BASE
-URL="https://sovpali-test-shkuratovjony.msk1.amvera.tech"
+URL="https://digital-skill.ru"
 SAFE_TYPES=re.compile(r"^(?:text|bigint|integer|smallint|boolean|jsonb?|bytea|uuid|date|real|double precision|numeric(?:\(\d+(?:,\s*\d+)?\))?|character varying(?:\(\d+\))?|character(?:\(\d+\))?|timestamp(?:\(\d+\))? (?:with|without) time zone|time(?:\(\d+\))? (?:with|without) time zone)$")
 def require(ok,code):
     if not ok: raise RuntimeError(code)

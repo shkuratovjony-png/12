@@ -3,7 +3,7 @@ import os
 import asyncio
 from telegram import MenuButtonWebApp, WebAppInfo
 
-URL = "https://sovpali-test-shkuratovjony.msk1.amvera.tech/s/app"
+URL = "https://digital-skill.ru/s/app"
 
 def is_canonical(menu):
     return getattr(menu,"type","")=="web_app" and getattr(getattr(menu,"web_app",None),"url","")==URL

@@ -66,7 +66,7 @@ def _public_payment_origin():
     except ValueError:
         return ""
     if os.getenv("SOVPALI_TELEGRAM_TRANSPORT") == "polling":
-        canonical = "https://sovpali-test-shkuratovjony.msk1.amvera.tech"
+        canonical = "https://digital-skill.ru"
         if raw != canonical or os.getenv("PUBLIC_URL", "").strip().rstrip("/") != canonical:
             return ""
     return raw

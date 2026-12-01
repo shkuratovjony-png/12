@@ -35,6 +35,7 @@ def audit_pending(db):
                     if isinstance(val,str):
                         host=urlsplit(val).hostname or ""
                         if host.endswith(".onrender.com"):origins.add("legacy")
+                        elif host=="digital-skill.ru":origins.add("digital-skill")
                         elif host=="sovpali-test-shkuratovjony.msk1.amvera.tech":origins.add("amvera")
                         else:origins.add("other")
                 origin="+".join(sorted(origins)) or "not_returned"
