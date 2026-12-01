@@ -1,0 +1,114 @@
+{
+  "engine_sha256": "0e75904833486a1822158130df4adfe7a671e17fb39e5999753a0e88b4f781ed",
+  "checks": [
+    {
+      "dataset": "H1_BTC",
+      "prefix_bars": 3816,
+      "side": 1,
+      "events": 576,
+      "known_through": 1767744000000
+    },
+    {
+      "dataset": "H1_BTC",
+      "prefix_bars": 3816,
+      "side": -1,
+      "events": 574,
+      "known_through": 1767744000000
+    },
+    {
+      "dataset": "H1_BTC",
+      "prefix_bars": 7632,
+      "side": 1,
+      "events": 1155,
+      "known_through": 1781481600000
+    },
+    {
+      "dataset": "H1_BTC",
+      "prefix_bars": 7632,
+      "side": -1,
+      "events": 1153,
+      "known_through": 1781481600000
+    },
+    {
+      "dataset": "H1_BTC",
+      "prefix_bars": 11435,
+      "side": 1,
+      "events": 1720,
+      "known_through": 1795172400000
+    },
+    {
+      "dataset": "H1_BTC",
+      "prefix_bars": 11435,
+      "side": -1,
+      "events": 1721,
+      "known_through": 1795172400000
+    },
+    {
+      "dataset": "H1_BTC",
+      "prefix_bars": 7632,
+      "replay_fills": 0,
+      "mtm_rows": 3815
+    },
+    {
+      "dataset": "H1_BTC",
+      "prefix_bars": 11435,
+      "replay_fills": 0,
+      "mtm_rows": 7618
+    },
+    {
+      "dataset": "M1_BTC",
+      "prefix_bars": 49440,
+      "side": 1,
+      "events": 9244,
+      "known_through": 1789372800000
+    },
+    {
+      "dataset": "M1_BTC",
+      "prefix_bars": 49440,
+      "side": -1,
+      "events": 9241,
+      "known_through": 1789372800000
+    },
+    {
+      "dataset": "M1_BTC",
+      "prefix_bars": 98880,
+      "side": 1,
+      "events": 18580,
+      "known_through": 1792339200000
+    },
+    {
+      "dataset": "M1_BTC",
+      "prefix_bars": 98880,
+      "side": -1,
+      "events": 18543,
+      "known_through": 1792339200000
+    },
+    {
+      "dataset": "M1_BTC",
+      "prefix_bars": 148307,
+      "side": 1,
+      "events": 27399,
+      "known_through": 1795304820000
+    },
+    {
+      "dataset": "M1_BTC",
+      "prefix_bars": 148307,
+      "side": -1,
+      "events": 27362,
+      "known_through": 1795304820000
+    },
+    {
+      "dataset": "M1_BTC",
+      "prefix_bars": 98880,
+      "replay_fills": 22,
+      "mtm_rows": 49439
+    },
+    {
+      "dataset": "M1_BTC",
+      "prefix_bars": 148307,
+      "replay_fills": 22,
+      "mtm_rows": 98866
+    }
+  ],
+  "status": "passed"
+}
