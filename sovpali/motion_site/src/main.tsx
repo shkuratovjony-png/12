@@ -1,7 +1,7 @@
 import React,{useState,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Heart} from 'lucide-react';
-import {setupTelegram,telegram,isMiniApp} from './telegram';
+import {setupTelegram,telegram,isMiniApp,timeoutSignal} from './telegram';
 import {Cabinet,api,demoCabinet,Pair,CabinetData} from './Cabinet';
 import Onboarding from './Onboarding';
 const app=createRoot(document.getElementById('root')!);
@@ -37,7 +37,7 @@ async function boot(){
   app.render(<Notice message="Открываем твоё пространство…"/>);
   if(!isMiniApp()){app.render(<Notice message="Открой приложение кнопкой «Открыть» в боте «Совпали»."/>);return}
   if(initial.miniapp_auth_path){
-   try{const r=await fetch(initial.miniapp_auth_path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init_data:telegram().initData}),signal:AbortSignal.timeout(20000)});const result=await r.json().catch(()=>null);if(!r.ok)throw new Error(result?.message||'Эта пара сейчас недоступна. Открой свою подборку в боте.');pair=result}catch(e){app.render(<Notice message={(e as Error).message} retry/>);return}
+   try{const r=await fetch(initial.miniapp_auth_path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init_data:telegram().initData}),signal:timeoutSignal(12000)});const result=await r.json().catch(()=>null);if(!r.ok)throw new Error(result?.message||'Эта пара сейчас недоступна. Открой свою подборку в боте.');pair=result}catch(e){app.render(<Notice message={(e as Error).message} retry/>);return}
   }
   try{data=await api('/s/app/api/cabinet')}catch(e){error=(e as Error).message;if(!pair){app.render(<Notice message={error} retry/>);return}}
  }else if(pair?.demo)data=demoCabinet(pair);

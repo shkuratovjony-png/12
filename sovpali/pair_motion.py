@@ -20,7 +20,7 @@ from pair_web import _load as load_pair_token
 
 
 MOTION_DIST = Path(__file__).with_name("motion_site") / "dist"
-VERSION = "two-products-20261109-2"
+VERSION = "amvera-boot-20261201-1"
 
 
 def _value(row, field, default=""):
@@ -199,7 +199,8 @@ def register_pair_motion(app,ns):
     @app.get("/s/m/health")
     def motion_health():
         return {"status":"ok" if (MOTION_DIST/"assets/motion.js").is_file() else "missing-build",
-                "frontend":(MOTION_DIST/"assets/motion.js").is_file(),"version":VERSION}
+                "frontend":(MOTION_DIST/"assets/motion.js").is_file(),"version":VERSION,
+                "telegram_sdk_local":(MOTION_DIST/"assets/telegram-web-app.js").is_file()}
 
     @app.get("/s/m/static/<path:filename>")
     def motion_static(filename):
@@ -214,17 +215,54 @@ def register_pair_motion(app,ns):
         packed=(packed.replace("&",r"\u0026").replace("<",r"\u003c")
                       .replace(">",r"\u003e").replace("\u2028",r"\u2028")
                       .replace("\u2029",r"\u2029"))
+        # A visible, server-rendered shell must not depend on the Telegram CDN,
+        # CSS, or the JavaScript bundle. Production ships the official SDK as
+        # a same-origin static file; development builds may use its public URL.
+        sdk_url = ("/s/m/static/assets/telegram-web-app.js?v="+VERSION
+                   if (MOTION_DIST/"assets/telegram-web-app.js").is_file()
+                   else "https://telegram.org/js/telegram-web-app.js")
         markup=(
             '<!doctype html><html lang="ru"><head>'
             '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
             '<meta name="theme-color" content="#fff8fb"><meta name="robots" content="noindex,nofollow">'
             '<title>Ваша пара · Совпали</title>'
-            '<script src="https://telegram.org/js/telegram-web-app.js"></script>'
-            '<link rel="stylesheet" href="/s/m/static/assets/motion.css?v=two-products-20261109-2">'
-            '</head><body><div id="root"></div>'
-            '<script>window.__SOVPALI_PAIR__='+packed+';</script>'
-            '<script type="module" src="/s/m/static/assets/motion.js?v=two-products-20261109-2"></script>'
-            '</body></html>'
+            '<style>html,body{margin:0;min-height:100%;background:#fff8fb}'
+            '#boot-fallback{box-sizing:border-box;min-height:100vh;display:flex;flex-direction:column;'
+            'justify-content:center;align-items:center;text-align:center;padding:32px;color:#422f3a;'
+            'font:16px/1.5 system-ui,-apple-system,sans-serif}'
+            '#boot-fallback strong{font-size:30px;color:#aa607d;margin-bottom:16px}'
+            '#boot-fallback button{padding:12px 24px;border:0;border-radius:20px;'
+            'background:#aa607d;color:#fff;font:inherit;cursor:pointer}</style>'
+            '</head><body><div id="root"><section id="boot-fallback" role="status">'
+            '<strong>♡ совпали.</strong><p id="boot-message">Открываем твоё пространство…</p>'
+            '<button id="boot-retry" type="button" style="display:none" onclick="location.reload()">Попробовать снова</button>'
+            '<noscript>Для открытия приложения необходимо включить JavaScript.</noscript>'
+            '</section></div>'
+            '<script>window.__SOVPALI_PAIR__='+packed+';'
+            '(function(){'
+            'var sdk='+json.dumps(sdk_url)+',version='+json.dumps(VERSION)+';'
+            'var started=false,needsTelegram=!!(window.__SOVPALI_PAIR__.cabinet_auth_path||window.__SOVPALI_PAIR__.miniapp_auth_path);'
+            'function fail(message){var p=document.getElementById("boot-message"),b=document.getElementById("boot-retry");'
+            'if(p)p.textContent=message;if(b)b.style.display="inline-block";}'
+            'var css=document.createElement("link");css.rel="stylesheet";'
+            'css.href="/s/m/static/assets/motion.css?v="+version;document.head.appendChild(css);'
+            'function launch(){if(started)return;started=true;'
+            'var app=document.createElement("script");app.type="module";'
+            'app.src="/s/m/static/assets/motion.js?v="+version;'
+            'app.onerror=function(){fail("Не удалось загрузить приложение. Попробуй снова.");};'
+            'document.body.appendChild(app);'
+            'setTimeout(function(){fail("Приложение не запустилось. Попробуй снова.");},10000);}'
+            'function sdkFailed(){if(needsTelegram){fail("Не удалось загрузить Telegram. Попробуй снова.");}else launch();}'
+            'var timer=setTimeout(sdkFailed,5000);'
+            'var bridge=document.createElement("script");bridge.src=sdk;'
+            'bridge.onload=function(){clearTimeout(timer);'
+            'var tg=window.Telegram&&window.Telegram.WebApp;'
+            'if(needsTelegram&&!tg){sdkFailed();return;}'
+            'try{if(tg&&tg.initData&&typeof tg.ready==="function")tg.ready();}catch(e){}'
+            'launch();};'
+            'bridge.onerror=function(){clearTimeout(timer);sdkFailed();};'
+            'document.head.appendChild(bridge);'
+            '})();</script></body></html>'
         )
         return _response_headers(make_response(markup))
 

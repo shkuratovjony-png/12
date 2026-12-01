@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
-import {telegram,isMiniApp} from './telegram';
+import {telegram,isMiniApp,timeoutSignal} from './telegram';
 
 type Product='contact'|'premium';
 type PaymentState={paid:boolean;delivered:boolean;status:string;sku:string;delivery?:string|null;has_order?:boolean;payment_url?:string|null};
@@ -12,7 +12,7 @@ async function postCheckout(path:string,body:object){
  const response=await fetch(path,{
   method:'POST',credentials:'same-origin',
   headers:{'Content-Type':'application/json','X-Telegram-Init-Data':telegram()?.initData||''},
-  body:JSON.stringify(body),signal:AbortSignal.timeout(25000)
+  body:JSON.stringify(body),signal:timeoutSignal(25000)
  });
  const result=await response.json().catch(()=>null);
  if(!response.ok)throw new Error(result?.message||'Не удалось подготовить оплату. Попробуй ещё раз.');

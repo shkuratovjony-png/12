@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Heart,Sparkles,UserRound,ArrowLeft,ArrowUpRight,ChevronRight,ChevronDown,Check,Clock3,MapPin,ShieldCheck,RefreshCw,Pencil,LockKeyhole,X,MessageCircle,Gift,Mail} from 'lucide-react';
-import {telegram,isMiniApp,haptic} from './telegram';
+import {telegram,isMiniApp,haptic,timeoutSignal} from './telegram';
 import {useBrowserCheckout} from './useBrowserCheckout';
 import './Cabinet.css';
 import Affiliate from './Affiliate';
@@ -21,7 +21,7 @@ const products:Record<string,string>={contact:'Запрос на знакомс�
 const money=(x:number)=>new Intl.NumberFormat('ru-RU').format(x)+' ₽';
 const date=(x?:string)=>x?new Date(x).toLocaleDateString('ru-RU'):'';
 export async function api(path:string,body:object={}){
- const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':telegram()?.initData||''},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+ const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':telegram()?.initData||''},body:JSON.stringify(body),signal:timeoutSignal(12000)});
  const result=await response.json().catch(()=>null);
  if(!response.ok)throw new Error(result?.message||(response.status===401?'Сессия закончилась. Открой приложение заново из бота.':response.status===404?'Эта пара сейчас недоступна. Обнови подбор.':'Не удалось загрузить данные. Попробуй ещё раз.'));
  return result;
