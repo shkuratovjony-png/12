@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory() as temp:
     with patch.dict(os.environ,{"SOVPALI_WEB_CONTACTS_LIVE":"1"}):
         page=client.get("/billing/contact/"+token)
         assert page.status_code==200
-        assert 'Оплатить 100 ₽' in page.get_data(as_text=True)
+        assert 'Открыть «Совпали» в Telegram' in page.get_data(as_text=True)
         with client.session_transaction() as ss:
             assert ss["billing_pair_token"]==token
             assert ss["billing_csrf"] and ss["billing_nonce"]

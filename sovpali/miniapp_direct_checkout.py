@@ -584,7 +584,7 @@ def register_miniapp_checkout(app,ns):
                 ns["cr_send_request"](SimpleNamespace(bot=ns["bot"].bot),uid,cid,int(ns["score"](a,b))),
                 ns["loop"])
             state,req_id=fut.result(timeout=25)
-            if state not in ("sent","pending","accepted"):
+            if state not in ("sent","pending","accepted","processing"):
                 raise RuntimeError("Telegram delivery not confirmed")
             deadline=ns["ip_iso"](ns["ip_now"]()+timedelta(hours=24))
             ns["execute"]("""UPDATE intro_orders SET status='awaiting_response',
@@ -596,10 +596,9 @@ def register_miniapp_checkout(app,ns):
                      "premium":membership,"source_order_id":source,"request_id":req_id})
             except Exception:
                 pass
-            return reply({"status":"pending","message":"Предложение отправлено! Ответ придёт в Telegram. Повторная оплата не требуется."})
+            return reply({"status":"processing" if state=="processing" else "pending","message":"Проверяем отправку. Повторно платить не нужно." if state=="processing" else "Предложение отправлено! Ответ придёт в Telegram. Повторная оплата не требуется."})
         except Exception as exc:
             app.logger.warning("Mini App free intro delivery failed: %s",type(exc).__name__)
-            if source:
+            if ns["ip_close"](intro_id) and source:
                 restore_intro_credit(db,uid,source,claim)
-            ns["ip_close"](intro_id)
             return reply({"message":"Запрос не подтвердился. Право на знакомство сохранено. Попробуй ещё раз."},503)

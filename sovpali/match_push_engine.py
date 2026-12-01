@@ -93,6 +93,13 @@ class MatchPushEngine:
                       PRIMARY KEY(pair_low,pair_high));
                     CREATE INDEX IF NOT EXISTS idx_pair_dir_recipient
                       ON match_pair_directions(recipient_user_id);
+                    CREATE TABLE IF NOT EXISTS match_scan_progress(
+                      name TEXT PRIMARY KEY,last_user_id BIGINT NOT NULL,
+                      updated_at TEXT NOT NULL);
+                    INSERT INTO match_scan_progress(name,last_user_id,updated_at)
+                    VALUES('recipient',0,'') ON CONFLICT(name) DO NOTHING;
+                    CREATE INDEX IF NOT EXISTS idx_match_profiles_candidate_page
+                      ON profiles(gender,goal,completed_at,user_id);
                     INSERT INTO match_pair_directions(
                        pair_low,pair_high,recipient_user_id,candidate_user_id,
                        status,created_at,sent_at)
@@ -346,6 +353,7 @@ class MatchPushEngine:
 
     def suitable(self,viewer,candidate):
         try:
+            if {viewer["gender"],candidate["gender"]}!={"Мужчина","Женщина"}:return None
             if not self.call("eligible",viewer,candidate):return None
             if viewer["goal"]!=candidate["goal"]:return None
             sv=int(self.call("score",viewer,candidate))
@@ -357,29 +365,75 @@ class MatchPushEngine:
             print("[match-push] compatibility error "+type(exc).__name__,flush=True)
             return None
 
+    def _profile_pages(self,viewer,page_size,old_first=False):
+        """Page the eligible pool, not the entire newest/oldest profile list.
+
+        The product currently matches men and women with the same goal only
+        for automatic recommendations. Already-claimed or viewed rows are
+        cheaply prefiltered; the Python suitability and legacy-state checks
+        still run before a candidate can be offered.
+        """
+        self.init_db()
+        uid=int(viewer["user_id"])
+        gender={"Мужчина":"Женщина","Женщина":"Мужчина"}.get(viewer["gender"])
+        if not gender:return
+        page_size=max(1,min(500,int(page_size)))
+        order_by="p.completed_at ASC,p.user_id ASC" if old_first else "p.completed_at DESC,p.user_id DESC"
+        comp=">" if old_first else "<"
+        # In the registration path the matching profile is the prospective
+        # recipient; in the regular path it is the candidate being shown.
+        direction=("v.viewer_user_id=p.user_id AND v.candidate_user_id=?" if old_first
+                   else "v.viewer_user_id=? AND v.candidate_user_id=p.user_id")
+        pushes=("m.recipient_user_id=p.user_id AND m.candidate_user_id=?" if old_first
+                else "m.recipient_user_id=? AND m.candidate_user_id=p.user_id")
+        last=None
+        while True:
+            params=[uid,gender,viewer["goal"],uid,uid,uid,uid]
+            keyset=""
+            if last is not None:
+                keyset=f" AND (p.completed_at{comp}? OR (p.completed_at=? AND p.user_id{comp}?))"
+                params.extend((last[0],last[0],last[1]))
+            params.append(page_size)
+            rows=self.call("many",f"""SELECT p.*,u.tg_id,u.is_banned FROM profiles p
+              JOIN users u ON u.id=p.user_id WHERE p.user_id<>? AND u.is_banned=0
+                AND p.gender=? AND p.goal=?
+                AND NOT EXISTS (SELECT 1 FROM match_pair_directions d
+                    WHERE (d.pair_low=p.user_id AND d.pair_high=?)
+                       OR (d.pair_low=? AND d.pair_high=p.user_id))
+                AND NOT EXISTS (SELECT 1 FROM match_push_views v WHERE {direction})
+                AND NOT EXISTS (SELECT 1 FROM match_pushes m WHERE {pushes})
+                {keyset} ORDER BY {order_by} LIMIT ?""",tuple(params))
+            if not rows:return
+            yield rows
+            if len(rows)<page_size:return
+            tail=rows[-1]
+            last=(tail["completed_at"],int(tail["user_id"]))
+
     def candidates(self,uid,only_candidate=None,limit=150):
         viewer=self.call("profile",int(uid))
-        if not viewer:return []
+        if not viewer or int(limit)<=0:return []
         if only_candidate is not None:
-            c=self.call("profile",int(only_candidate))
-            rows=[c] if c else []
+            c=self.call("one","""SELECT p.*,u.tg_id,u.is_banned FROM profiles p
+                JOIN users u ON u.id=p.user_id WHERE p.user_id=? AND u.is_banned=0""",
+                (int(only_candidate),))
+            pages=([c],) if c else ()
         else:
-            rows=self.call("many","""SELECT p.*,u.tg_id,u.is_banned FROM profiles p
-                JOIN users u ON u.id=p.user_id
-                WHERE p.user_id<>? AND u.is_banned=0
-                ORDER BY p.completed_at DESC LIMIT ?""",(int(uid),int(limit)))
+            pages=self._profile_pages(viewer,limit)
         out=[]
-        for candidate in rows:
-            if candidate is None:continue
-            cid=int(candidate["user_id"])
-            if cid==int(uid):continue
-            sv=self.suitable(viewer,candidate)
-            if sv is None:continue
-            if self.viewed(uid,cid):continue
-            if self.target_in_active_request(cid):continue
-            out.append((sv,candidate))
+        for rows in pages:
+            for candidate in rows:
+                if candidate is None:continue
+                cid=int(candidate["user_id"])
+                if cid==int(uid):continue
+                sv=self.suitable(viewer,candidate)
+                if sv is None:continue
+                if self.viewed(uid,cid):continue
+                if self.target_in_active_request(cid):continue
+                out.append((sv,candidate))
+                if len(out)>=int(limit):break
+            if len(out)>=int(limit):break
         # Strong fit first; newest profiles win among equals.
-        out.sort(key=lambda pair:(pair[0],str(pair[1]["completed_at"])),reverse=True)
+        out.sort(key=lambda pair:(pair[0],str(pair[1]["completed_at"]),int(pair[1]["user_id"])),reverse=True)
         return out
 
     def reserve(self,uid,cid,slot):
@@ -514,22 +568,63 @@ class MatchPushEngine:
         uid=int(uid)
         self.init_db()
         newcomer=self.call("profile",uid)
-        if not newcomer:return
-        rows=self.call("many","""SELECT p.*,u.is_banned FROM profiles p
-              JOIN users u ON u.id=p.user_id WHERE p.user_id<>? AND u.is_banned=0
-              ORDER BY p.completed_at ASC LIMIT 500""",(uid,))
+        account=self.call("user",uid)
+        if not newcomer or not account or int(account["is_banned"] or 0):return
         existing_sent=0
-        for recipient in rows:
-            rec_uid=int(recipient["user_id"])
-            if self.suitable(recipient,newcomer) is None:continue
-            if self.viewed(rec_uid,uid):continue
-            if await self.suggest(bot_api,rec_uid,only_candidate=uid):
-                existing_sent=1
-                break
+        for rows in self._profile_pages(newcomer,500,old_first=True):
+            for recipient in rows:
+                rec_uid=int(recipient["user_id"])
+                if self.suitable(recipient,newcomer) is None:continue
+                if self.viewed(rec_uid,uid):continue
+                if await self.suggest(bot_api,rec_uid,only_candidate=uid):
+                    existing_sent=1
+                    break
+            if existing_sent:break
         # Newcomer can receive different profiles, never the one now allocated.
         newcomer_sent=await self.suggest(bot_api,uid)
         print("[match-push] new profile scanned; existing="+str(existing_sent)+
               " newcomer="+str(int(bool(newcomer_sent))),flush=True)
+
+    def _scan_checkpoint(self,previous,processed):
+        """Advance only after a recipient has been attempted; another worker
+        cannot blindly overwrite newer progress. Existing pair reservations
+        continue to be protected by the independent unique DB constraints.
+        """
+        return bool(self.call("one","""UPDATE match_scan_progress
+            SET last_user_id=?,updated_at=? WHERE name='recipient' AND last_user_id=?
+            RETURNING last_user_id""",(int(processed),self.naive_iso(self.now()),int(previous))))
+
+    def maintenance_page(self,batch_size=300):
+        self.init_db()
+        batch_size=max(1,min(300,int(batch_size)))
+        cursor=int(self.call("one","SELECT last_user_id FROM match_scan_progress WHERE name='recipient'")["last_user_id"])
+        def page(after):
+            return self.call("many","""SELECT p.user_id FROM profiles p JOIN users u ON u.id=p.user_id
+                WHERE u.is_banned=0 AND p.user_id>? ORDER BY p.user_id ASC LIMIT ?""",(after,batch_size))
+        rows=page(cursor)
+        if not rows and cursor:
+            if not self._scan_checkpoint(cursor,0):return cursor,[]
+            cursor=0
+            rows=page(cursor)
+        return cursor,rows
+
+    async def run_maintenance_batch(self,bot_api,batch_size=300):
+        cursor,rows=self.maintenance_page(batch_size)
+        pushed=processed=0
+        for row in rows:
+            uid=int(row["user_id"])
+            try:
+                if self.desired_slot(uid) is not None and await self.suggest(bot_api,uid):
+                    pushed+=1
+                    await asyncio.sleep(.12)
+            except Exception as exc:
+                # An individual failure must not starve all later recipients.
+                # The next full rotation checks this recipient again.
+                print("[match-push] recipient check failed "+type(exc).__name__,flush=True)
+            if not self._scan_checkpoint(cursor,uid):break
+            cursor=uid
+            processed+=1
+        return processed,pushed
 
     async def maintain(self,bot_api):
         await asyncio.sleep(9)
@@ -541,18 +636,9 @@ class MatchPushEngine:
                 cutoff=self.naive_iso(self.now()-timedelta(minutes=20))
                 self.call("execute","""UPDATE match_pushes SET status='abandoned'
                    WHERE status='reserved' AND created_at<?""",(cutoff,))
-                users=self.call("many","""SELECT p.user_id FROM profiles p
-                    JOIN users u ON u.id=p.user_id WHERE u.is_banned=0
-                    ORDER BY p.completed_at ASC LIMIT 300""")
-                pushed=0
-                for row in users:
-                    uid=int(row["user_id"])
-                    if self.desired_slot(uid) is None:continue
-                    if await self.suggest(bot_api,uid):
-                        pushed+=1
-                        await asyncio.sleep(.12)
-                if pushed:
-                    print("[match-push] maintenance sent="+str(pushed),flush=True)
+                processed,pushed=await self.run_maintenance_batch(bot_api)
+                if processed:
+                    print("[match-push] maintenance checked="+str(processed)+" sent="+str(pushed),flush=True)
             except Exception as exc:
                 print("[match-push] maintenance "+type(exc).__name__+": "+str(exc)[:140],flush=True)
             await asyncio.sleep(120)

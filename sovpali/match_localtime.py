@@ -46,6 +46,13 @@ _CITY_GROUPS = {
 # The map is explicit so ambiguous abbreviations do not override a full city.
 _ALIASES = {
  "екатеринбург":"Asia/Yekaterinburg","екб":"Asia/Yekaterinburg",
+ "уфа":"Asia/Yekaterinburg","пермь":"Asia/Yekaterinburg",
+ "оренбург":"Asia/Yekaterinburg","орск":"Asia/Yekaterinburg",
+ "саракташ":"Asia/Yekaterinburg","бугуруслан":"Asia/Yekaterinburg",
+ "ижевск":"Europe/Samara","астрахань":"Europe/Astrakhan",
+ "саратов":"Europe/Saratov","волгоград":"Europe/Volgograd",
+ "томск":"Asia/Tomsk","северск":"Asia/Tomsk","стрежевой":"Asia/Tomsk",
+ "ульяновск":"Europe/Ulyanovsk","димитровград":"Europe/Ulyanovsk",
  "владик":"Asia/Vladivostok","спб":"Europe/Moscow",
  "питер":"Europe/Moscow","мск":"Europe/Moscow",
  "нск":"Asia/Novosibirsk","нн":"Europe/Moscow",

@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert body.index('id="boot-fallback"')<body.index('id="telegram-sdk-inline"')
             assert "https://telegram.org/js/telegram-web-app.js" not in body
             assert 'rel="modulepreload"' in body and 'rel="preload" as="style"' in body
-            assert 'var sdk="",version="amvera-fastboot-20261201-1"' in body
+            assert 'var sdk="",version="amvera-consent-20261202-1"' in body
             compressed=client.get(path,headers={"Accept-Encoding":"gzip"})
             assert compressed.headers["Content-Encoding"]=="gzip"
             assert gzip.decompress(compressed.data)==response.data
@@ -33,11 +33,11 @@ with tempfile.TemporaryDirectory() as tmp:
             assert "no-store" in response.headers["Cache-Control"]
         health=client.get("/s/m/health").json
         assert health["telegram_sdk_local"] is True
-        assert health["version"]=="amvera-fastboot-20261201-1"
+        assert health["version"]=="amvera-consent-20261202-1"
         assert client.get("/s/m/static/assets/telegram-web-app.js").status_code==200
         for name in ("motion.js","motion.css","telegram-web-app.js"):
             path="/s/m/static/assets/"+name
-            r=client.get(path+"?v=amvera-fastboot-20261201-1",headers={"Accept-Encoding":"gzip"})
+            r=client.get(path+"?v=amvera-consent-20261202-1",headers={"Accept-Encoding":"gzip"})
             assert r.status_code==200 and r.headers["Content-Encoding"]=="gzip"
             assert "immutable" in r.headers["Cache-Control"]
             assert "Accept-Encoding" in r.headers["Vary"]

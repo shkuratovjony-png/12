@@ -24,13 +24,8 @@ def _page(token,ns,uid,csrf):
               "<a class='btn' href='/billing/premium/interests/"+html.escape(token,quote=True)+"'>Посмотреть, кто проявил интерес</a>")
     else:
         price="<strong>1 200 ₽</strong> <small>за 30 дней</small>"
-        form=(
-            "<form method='post' action='/billing/create'>"
-            "<input type='hidden' name='csrf' value='"+html.escape(csrf,quote=True)+"'>"
-            "<input type='hidden' name='sku' value='premium'>"
-            "<label><input type='radio' name='method' value='card' checked> Картой</label>"
-            "<label><input type='radio' name='method' value='sbp'> СБП</label>"
-            "<button "+("" if ready else "disabled")+">Оформить Premium</button></form>")
+        form=("<p>Оформление Premium доступно в подтверждённом профиле Mini App.</p>"
+              "<a class='btn' href='https://t.me/sovpalibot_bot'>Открыть «Совпали» в Telegram</a>")
     status=("Premium подключён: защищённый доступ к контактным запросам и явно проявившим интерес."
             if already else "Оплата Premium пока не включена. Деньги за этот продукт не списываются."
             if not ready else "Стоимость 1 200 ₽ за 30 дней без автоматического продления.")

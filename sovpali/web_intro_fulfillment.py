@@ -140,13 +140,19 @@ def grant_expired_credits(ns):
     """Grant exactly one replacement attempt when a paid recipient never replies."""
     db=ns["db"]
     with db() as c:
+        # Previously granted vouchers (available or redeemed) are not new work.
+        # Exclude them before LIMIT so each bounded pass advances the queue.
         items=c.execute("""SELECT b.billing_order_id FROM web_purchase_bindings b
             JOIN intro_orders i ON i.id=b.linked_intro_id
             JOIN billing_web_orders o ON o.order_id=b.billing_order_id
             WHERE b.sku='contact' AND b.binding_status='delivered'
               AND i.status='expired' AND i.credit_reissued=1
-              AND o.status='paid' AND o.amount_kopecks=10000
-              AND o.currency_code='643' LIMIT 30""").fetchall()
+              AND o.status='paid' AND o.product_key='contact'
+              AND o.amount_kopecks=10000 AND o.currency_code='643'
+              AND NOT EXISTS (
+                  SELECT 1 FROM web_intro_credits v
+                  WHERE v.source_order_id=b.billing_order_id)
+            ORDER BY i.id,b.billing_order_id LIMIT 30""").fetchall()
     n=0
     for r in items:
         if credit_intro(db,r["billing_order_id"]):n+=1

@@ -609,6 +609,8 @@ def register_ozon_web_checkout(app, ns):
             context=(buyer,None)
         elif not PRODUCTS[sku]["sellable"] and not (sku=="test100" and os.getenv("SOVPALI_ENABLE_PAYMENT_TESTS")=="1"):
             abort(400)
+        if sku in ("contact","premium"):
+            return respond("Открой «Совпали» в Telegram для оформления покупки. Повторная оплата не требуется.",409)
         nonce = session.get("billing_nonce")
         if not nonce:
             abort(403)

@@ -23,6 +23,15 @@ def mp_candidates(uid,limit=3,excluded_ids=None):
     # User-initiated skips affect only the Mini App shortlist, never the
     # automatic delivery engine, existing paid requests or reciprocal rules.
     excluded={int(cid) for cid in (excluded_ids or ())}
+    if globals().get("USE_POSTGRES") and globals().get("MATCH_PUSH_ENGINE") is not None:
+        # Read-only batch snapshot; the authoritative per-pair operations
+        # still enforce ownership/consent independently. On schema mismatch,
+        # fail back to the original checks, never return an unchecked list.
+        try:
+            from match_browse_snapshot import shortlist
+            return shortlist(globals(),int(uid),viewer,excluded,int(limit))
+        except Exception as exc:
+            print("[match-visibility] batch unavailable: "+type(exc).__name__,flush=True)
     candidates=many("""SELECT p.*,u.tg_id,u.username,u.is_banned
                         FROM profiles p JOIN users u ON u.id=p.user_id
                         WHERE p.user_id<>? AND u.is_banned=0""",(int(uid),))
@@ -54,8 +63,8 @@ def mp_candidates(uid,limit=3,excluded_ids=None):
                 fallback.append(item)
         except Exception as exc:
             print('[match-visibility] candidate error: '+type(exc).__name__+': '+str(exc)[:180],flush=True)
-    strict.sort(key=lambda x:x[0],reverse=True)
-    fallback.sort(key=lambda x:x[0],reverse=True)
+    strict.sort(key=lambda x:(-x[0],int(x[1]["user_id"])))
+    fallback.sort(key=lambda x:(-x[0],int(x[1]["user_id"])))
     return (strict+fallback)[:max(1,int(limit))]
 
 _mv_previous_mp_show_top3=mp_show_top3

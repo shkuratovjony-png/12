@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as directory:
         markup = page.get_data(as_text=True)
         assert page.status_code == 200, page.status_code
         assert "Женщина" in markup and "100 ₽" in markup
-        assert "Оплатить 100 ₽" in markup
+        assert "Открыть «Совпали» в Telegram" in markup
         assert "Код из Telegram" not in markup
         assert "Подтвердить через Telegram" not in markup
         assert "/billing/auth/" not in markup

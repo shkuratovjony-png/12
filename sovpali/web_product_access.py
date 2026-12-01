@@ -124,11 +124,16 @@ def grant_premium(db, order_id, now=None):
                             (str(order_id),)).fetchone()
             if not bound or bound["sku"] != "premium" or not _bank_paid(c,order_id,"premium"):
                 return False
+            buyer=int(bound["buyer_user_id"])
+            # Database-level serialization, including separate worker processes.
+            c.execute("""INSERT INTO web_premium_memberships(user_id,active_until,updated_at)
+                         VALUES(?,?,?) ON CONFLICT(user_id) DO NOTHING""",
+                      (buyer,_ts(current),_ts(current)))
+            c.execute("UPDATE web_premium_memberships SET updated_at=updated_at WHERE user_id=?",(buyer,))
             earlier=c.execute("SELECT 1 FROM web_product_grants WHERE billing_order_id=?",
                               (str(order_id),)).fetchone()
             if earlier:
                 return True
-            buyer=int(bound["buyer_user_id"])
             old=c.execute("SELECT active_until FROM web_premium_memberships WHERE user_id=?",
                           (buyer,)).fetchone()
             start=current

@@ -47,14 +47,16 @@ def _amvera_production_health():
     try:
         with db() as c:
             c.execute('SELECT 1').fetchone()
+            c.execute('SELECT 1 FROM intro_consent_authorizations LIMIT 0').fetchall()
         db_ok=True
     except Exception:
         db_ok=False
     from ozon_web_checkout import _sales_ready
+    from pair_motion import VERSION as release
     polling=bool(bot.updater and bot.updater.running)
     active=ready.is_set() and polling and db_ok
     return {'ok':active,'mode':'active-amvera','bot':active,'database':db_ok,
-            'transport':'polling','menu_verified':bool(globals().get('AMVERA_MENU_VERIFIED',False)),'payments':bool(active and _sales_ready())},(200 if active else 503)
+            'release':release,'consent_schema':db_ok,'transport':'polling','menu_verified':bool(globals().get('AMVERA_MENU_VERIFIED',False)),'payments':bool(active and _sales_ready())},(200 if active else 503)
 app.view_functions['health']=_amvera_production_health
 
 """+marker,1)

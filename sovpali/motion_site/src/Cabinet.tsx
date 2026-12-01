@@ -11,12 +11,12 @@ import InviteFriends from './InviteFriends';
 import './Onboarding.css';
 export type Person={name:string;age:number|null;city:string;goal:string;priority:string;photo:string|null};
 type Factor={n:string;tag:string;title:string;score:number;copy:string;basis:string};
-export type Pair={demo:boolean;premium_path?:string;premium_active?:boolean;pair_key?:string;candidate_id?:number;score:number;viewer:Person;candidate:Person;factors:Factor[];reasons:string[];astro:string;numerology:string;price?:number;request_status:string;request_path?:string;engagement_path?:string;checkout_path?:string;contact_url?:string;payments_enabled:boolean;contact_credit_available?:boolean;incoming_request_id?:number|null};
+export type Pair={demo:boolean;premium_path?:string;premium_active?:boolean;pair_key?:string;candidate_id?:number;score:number;viewer:Person;candidate:Person;factors:Factor[];reasons:string[];astro:string;numerology:string;price?:number;request_status:string;request_path?:string;engagement_path?:string;checkout_path?:string;contact_url?:string;payments_enabled:boolean;contact_credit_available?:boolean;incoming_request_id?:number|null;intro_request_id?:number|null};
 type Card={id:number;person:Person;score:number;reason:string;status:string;token?:string};
 type Profile=Person&{gender:string;birth_date:string;birth_place:string;username:string};
 export type CabinetData={profile:Profile|null;suggestions:Card[];history:Card[];purchases:{sku:string;amount_kopecks:number;status:string;created_at:string}[];premium_active:boolean;premium_until?:string;credits:number;premium_path?:string;support_url?:string;bot_url?:string;goals:string[];priorities:string[]};
 type Tab='discover'|'pairs'|'profile'|'affiliate';
-const labels:Record<string,string>={ready:'Разбор открыт',pending:'Ждём ответа',incoming:'Ответь на запрос в боте',accepted:'Знакомство подтверждено',accepted_target:'Знакомство подтверждено',processing:'Оплачено · отправляем запрос',error:'Статус уточняется'};
+const labels:Record<string,string>={ready:'Разбор открыт',pending:'Ждём ответа',incoming:'Ответь на запрос в боте',accepted:'Знакомство подтверждено',accepted_target:'Знакомство подтверждено',processing:'Уточняем отправку',review:'Проверяем прежнее знакомство',closed:'Знакомство завершено',error:'Статус уточняется'};
 const products:Record<string,string>={contact:'Запрос на знакомство',premium:'Premium · 30 дней'};
 const money=(x:number)=>new Intl.NumberFormat('ru-RU').format(x)+' ₽';
 const date=(x?:string)=>x?new Date(x).toLocaleDateString('ru-RU'):'';
@@ -67,10 +67,17 @@ function PairView({pair,onBack,onUpdate,botUrl,onRefresh,onNext,onBrowse,onSkip,
   haptic();setDecisionBusy(true);setNotice('');
   try{
    const result=await api('/s/app/api/incoming/respond',{request_id:pair.incoming_request_id,decision});
-   onUpdate({...pair,request_status:decision==='accept'?'accepted_target':'declined',incoming_request_id:null});
+   onUpdate({...pair,request_status:decision==='accept'?'accepted_target':'declined',intro_request_id:decision==='accept'?pair.incoming_request_id:null,incoming_request_id:null});
    setNotice(result.message||'Ответ сохранён.');
   }catch(e){setNotice((e as Error).message)}
   finally{setDecisionBusy(false)}
+ };
+ const finishIntro=async()=>{
+  if(!pair.intro_request_id||decisionBusy||!window.confirm('Завершить знакомство? Контакт останется у тех, кто уже его получил.'))return;
+  setDecisionBusy(true);setNotice('');
+  try{const result=await api('/s/app/api/intro/close',{request_id:pair.intro_request_id});
+    onUpdate({...pair,request_status:'closed',contact_url:undefined,intro_request_id:null});setNotice(result.message||'Знакомство завершено.');
+  }catch(e){setNotice((e as Error).message)}finally{setDecisionBusy(false)}
  };
  const label=status==='accepted'&&pair.contact_url?'Написать в Telegram':ready?(pair.contact_credit_available?'Использовать доступный запрос':(pair.demo||pair.payments_enabled)?'Предложить общение · '+money(pair.price||100):'Предложить общение'):labels[status]||'Обновить статус';
  const action=async()=>{
@@ -88,7 +95,7 @@ function PairView({pair,onBack,onUpdate,botUrl,onRefresh,onNext,onBrowse,onSkip,
     });
     const data=await response.json().catch(()=>null);
     if(!response.ok)throw new Error(data?.message||'Не удалось отправить запрос.');
-    onUpdate({...pair,request_status:'pending'});
+    onUpdate({...pair,request_status:data?.status==='processing'?'processing':'pending'});
     setNotice(data?.message||'Запрос отправлен. Ответ придёт в Telegram.');
    }catch(e){setNotice((e as Error).message)}
    finally{setBusy(false)}
@@ -129,8 +136,9 @@ function PairView({pair,onBack,onUpdate,botUrl,onRefresh,onNext,onBrowse,onSkip,
    <button type="button" className="checkout-dismiss-inline" style={{width:'100%',fontSize:14}}
      disabled={decisionBusy} onClick={()=>void respondToIncoming('decline')}>Не хочу знакомиться</button>
   </section>:<div className="pair-action">
-    {status!=='accepted_target'&&status!=='declined'&&<button className="primary" disabled={busy||status==='pending'||status==='processing'} onClick={action}>{busy?'Отправляем…':label}{status==='accepted'?<MessageCircle size={18}/>:ready?<ArrowUpRight size={18}/>:<Clock3 size={18}/>}</button>}
-    <p>{ready?'Отправим предложение. Контакт откроется после согласия.':status==='pending'?'Мы сообщим об ответе в Telegram. Повторная оплата не нужна.':status==='processing'?'Покупка подтверждена. Обнови статус чуть позже.':status==='accepted_target'?'Ты согласился(ась). Первым напишет человек, который предложил познакомиться.':status==='declined'?'Предложение отклонено. Контакт не раскрывался.':'Статус знакомства сохранён в «Мои пары».'}</p>
+    {status!=='accepted_target'&&status!=='declined'&&status!=='closed'&&<button className="primary" disabled={busy||status==='pending'||status==='processing'} onClick={action}>{busy?'Отправляем…':label}{status==='accepted'?<MessageCircle size={18}/>:ready?<ArrowUpRight size={18}/>:<Clock3 size={18}/>}</button>}
+    {pair.intro_request_id&&(status==='accepted'||status==='accepted_target')&&<button type="button" className="secondary" disabled={decisionBusy} onClick={finishIntro}>Завершить знакомство</button>}
+    <p>{ready?'Отправим предложение. Контакт откроется после согласия.':status==='pending'?'Мы сообщим об ответе в Telegram. Повторная оплата не нужна.':status==='processing'?'Проверяем отправку. Повторно платить не нужно.':status==='review'?'Проверяем право и состояние старого знакомства. Не оплачивай повторно, обратись в поддержку.':status==='accepted_target'?'Ты согласился(ась). Первым напишет человек, который предложил познакомиться.':status==='declined'?'Предложение отклонено. Контакт не раскрывался.':'Статус знакомства сохранён в «Мои пары».'}</p>
    </div>}
  {checkout.open&&<div className="checkout-overlay" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!checkout.busy)checkout.setOpen(false)}}>
   <section className="checkout-panel" role="dialog" aria-modal="true" aria-labelledby="checkout-title">

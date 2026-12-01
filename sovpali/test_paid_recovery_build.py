@@ -36,5 +36,6 @@ conn.executemany("INSERT INTO web_purchase_bindings VALUES(?,?,?)",[
 found={r["order_id"] for r in conn.execute(sql,(iso(hours=3),iso(minutes=5))).fetchall()}
 assert found=={"pending_recent","paid_retry_old","paid_stale_send"},found
 built=Path("app.py").read_text(encoding="utf-8")
-assert "status IN ('paid','awaiting_response') AND response_expires_at IS NOT NULL" in built
+assert "cleanup_unlinked(globals())" in built and "cleanup(globals())" in built
+assert "status IN ('paid','awaiting_response') AND response_expires_at<=?" in Path("intro_consent.py").read_text()
 print("[test] verified bank retries and unclaimed sending recovery after 5min; paid timeout after 24h PASS",flush=True)

@@ -12,6 +12,7 @@ from flask import abort, request, make_response, Response, g
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from pair_miniapp import validate_init_data
 from pair_web import pair_link
+from intro_consent import pair_state,decide,close,contact_url
 
 GOALS=('Серьёзные отношения','Любовь и семья','Общение и знакомство','Пока присматриваюсь')
 PRIORITIES=('Семья','Любовь','Ценности','Страсть','Опора')
@@ -27,9 +28,10 @@ def history_ids(ns,uid):
         WHERE recipient_user_id=? AND status='sent'
         UNION ALL SELECT candidate_user_id AS cid, viewed_at AS at FROM match_push_views WHERE viewer_user_id=?
         UNION ALL SELECT target_user_id AS cid, created_at AS at FROM communication_requests WHERE requester_user_id=?
+        UNION ALL SELECT requester_user_id AS cid, created_at AS at FROM communication_requests WHERE target_user_id=? AND status IN ('pending','accepted')
         UNION ALL SELECT subject_user_id AS cid, offered_at AS at FROM match_offers
           WHERE recipient_user_id=? AND status NOT IN ('send_failed','reserved')
-        ORDER BY at DESC LIMIT 40''',(uid,uid,uid,uid))
+        ORDER BY at DESC LIMIT 40''',(uid,uid,uid,uid,uid))
     return list(dict.fromkeys(int(r['cid']) for r in rows))
 
 def can_open(ns,uid,cid):
@@ -40,7 +42,8 @@ def can_open(ns,uid,cid):
     engine=ns.get('MATCH_PUSH_ENGINE')
     if engine:
         owner=engine.pair_owner(uid,cid)
-        if owner is not None and int(owner)!=uid:return False
+        if owner is not None and int(owner)!=uid:
+            return pair_state(ns,uid,cid)[0] in ('incoming','accepted_target')
     return True
 
 def enrich_pair(data,ns,uid,cid):
@@ -52,21 +55,12 @@ def enrich_pair(data,ns,uid,cid):
     token=pair_link('https://local',uid,cid,ns['FLASK_SECRET']).rsplit('/',1)[1]
     data['premium_path']='/s/app/api/checkout/premium' if ns.get('web_premium_live',lambda:False)() else None
     data['premium_active']=bool(ns.get('web_premium_active',lambda _:False)(uid))
-    existing=ns['cr_between'](uid,cid)
-    # The target may review the same full report, but only their own
-    # authenticated Mini App can submit consent for this request.
-    data['incoming_request_id']=(int(val(existing,'id')) if existing
-        and val(existing,'status')=='pending'
-        and int(val(existing,'target_user_id',0))==int(uid) else None)
-    # Same initiator-only handoff as the bot. Target never receives the contact.
-    accepted=bool(existing and val(existing,'status')=='accepted' and int(val(existing,'requester_user_id',0))==uid)
-    legacy=ns['one']("SELECT status FROM match_offers WHERE recipient_user_id=? AND subject_user_id=?",(uid,cid))
-    if legacy and val(legacy,'status')=='accepted':accepted=True
-    if accepted:
-        data['request_status']='accepted'
-        data['contact_url']=ns.get('ar_contact_url',lambda _:None)(cid)
-    elif existing and val(existing,'status')=='accepted':
-        data['request_status']='accepted_target'
+    state,rid=pair_state(ns,uid,cid)
+    data['request_status']=state
+    data['incoming_request_id']=rid if state=='incoming' else None
+    data['intro_request_id']=rid if state in ('accepted','accepted_target') else None
+    if state=='accepted':
+        data['contact_url']=contact_url(ns,uid,cid,rid)
     # Confirmed bank status only. Do not reconcile, create or retry a payment.
     order=ns['one']('''SELECT o.status,b.binding_status FROM web_purchase_bindings b
         JOIN billing_web_orders o ON o.order_id=b.billing_order_id
@@ -123,14 +117,7 @@ def register_cabinet(app,ns,render):
         if not can_open(ns,uid,cid):return None
         a,b=ns['profile'](uid),ns['profile'](cid)
         token=pair_link('https://local',uid,cid,ns['FLASK_SECRET']).rsplit('/',1)[1]
-        existing=ns['cr_between'](uid,cid)
-        status='ready'
-        if existing:
-            stage=val(existing,'status')
-            if stage=='accepted':status='accepted' if int(val(existing,'requester_user_id',0))==uid else 'accepted_target'
-            elif stage=='pending':status='pending' if int(val(existing,'requester_user_id',0))==uid else 'incoming'
-        legacy=ns['one']("SELECT status FROM match_offers WHERE recipient_user_id=? AND subject_user_id=?",(uid,cid))
-        if legacy and val(legacy,'status')=='accepted':status='accepted'
+        status,_=pair_state(ns,uid,cid)
         person={k:val(b,k,'') for k in ('name','city','goal','priority')}
         person.update(age=_age(val(b,'birth_date')),photo='/s/m/photo/'+token+'/candidate' if val(b,'photo_file_id') else None)
         reasons=ns['reasons'](a,b)
@@ -251,39 +238,10 @@ def register_cabinet(app,ns,render):
             or body.get('decision') not in ('accept','decline')):
             return respond({'message':'Неверный ответ на предложение.'},400)
         rid=int(body['request_id'])
-        row=ns['one']('SELECT * FROM communication_requests WHERE id=? AND target_user_id=?',(rid,uid))
-        if not row:
-            return respond({'message':'Предложение не найдено в твоём профиле.'},404)
-        if str(row['status'])!='pending':
-            return respond({'message':'На это предложение уже дан ответ или его срок истёк.'},409)
-        # Match the bot's 24-hour expiration rule. No money/contact on stale taps.
-        try:
-            ns.get('ip_cleanup_expired',lambda:None)()
-            created=datetime.fromisoformat(str(row['created_at']).replace('Z','+00:00')).replace(tzinfo=None)
-            if datetime.utcnow()-created>=timedelta(hours=24):
-                ns['execute']("UPDATE communication_requests SET status='expired',responded_at=? WHERE id=? AND target_user_id=? AND status='pending'",
-                              (ns['now'](),rid,uid))
-                return respond({'message':'Время ответа на это предложение истекло.'},409)
-        except Exception as exc:
-            app.logger.warning('Mini App consent expiry check failed: %s',type(exc).__name__)
-            return respond({'message':'Не удалось проверить срок предложения. Попробуй снова.'},503)
-        buyer=int(row['requester_user_id'])
-        if not ns['profile'](buyer) or not ns['profile'](uid):
-            return respond({'message':'Одна из анкет уже недоступна.'},409)
         decision=str(body['decision'])
-        next_status='accepted' if decision=='accept' else 'declined'
-        # CAS prevents two taps or old Telegram buttons from replying twice.
-        with ns['db']() as conn:
-            updated=conn.execute("""UPDATE communication_requests SET status=?,responded_at=?
-                WHERE id=? AND target_user_id=? AND status='pending' RETURNING id""",
-                (next_status,ns['now'](),rid,uid)).fetchone()
-        if not updated:
-            return respond({'message':'На предложение уже ответили. Обнови страницу.'},409)
-        try:
-            resolve=ns.get('web_contact_resolution')
-            if callable(resolve):resolve(buyer,uid,decision=='accept')
-        except Exception as exc:
-            app.logger.error('Mini App consent reconciliation error: %s',type(exc).__name__)
+        next_status,buyer=decide(ns,rid,uid,decision)
+        if next_status not in ('accepted','declined'):
+            return respond({'message':'Запрос уже завершён либо его право проверяется. Повторная оплата не нужна.'},409)
         ns.get('audit',lambda *args:None)(uid,
             'communication_request_accepted' if decision=='accept' else 'communication_request_declined',
             {'request_id':rid,'requester_user_id':buyer,'source':'miniapp'})
@@ -298,13 +256,15 @@ def register_cabinet(app,ns,render):
                     target=ns['profile'](uid)
                     name=_html.escape(str(target['name'])[:90]) if target else 'Человек'
                     keyboard_fn=ns.get('ioc_contact_keyboard')
-                    keyboard=keyboard_fn(uid) if callable(keyboard_fn) else None
+                    keyboard=keyboard_fn(buyer,uid,rid) if callable(keyboard_fn) else None
                     tg_user=ns['user'](buyer)
-                    if tg_user:
+                    if tg_user and keyboard:
                         await ns['bot'].bot.send_message(
                             tg_user['tg_id'],
                             f'💞 <b>{name} принял(а) твой запрос</b>\\n\\nТеперь можешь написать первым.',
                             parse_mode='HTML',reply_markup=keyboard)
+                        coach=ns.get('coach_after_contact')
+                        if callable(coach):await coach(ns['bot'].bot,buyer,uid)
                 except Exception as exc:
                     app.logger.warning('Mini App accepted intro notification failed: %s',type(exc).__name__)
             loop=ns.get('loop')
@@ -314,6 +274,16 @@ def register_cabinet(app,ns,render):
             'message':('Готово! Мы сообщили человеку о твоём согласии. Он сможет написать первым.'
                       if decision=='accept'
                       else 'Ты отклонил(а) предложение. Твой контакт не раскрывался.')})
+
+    @app.post('/s/app/api/intro/close')
+    def cabinet_close_intro():
+        _,uid=auth()
+        body=request.get_json(silent=True)
+        if not isinstance(body,dict) or set(body)!={'request_id'} or type(body['request_id']) is not int:
+            return respond({'message':'Неверные данные.'},400)
+        if not close(ns,body['request_id'],uid):
+            return respond({'message':'Знакомство уже недоступно.'},409)
+        return respond({'ok':True,'status':'closed','message':'Знакомство завершено. Можно выбирать новых людей.'})
 
     @app.post('/s/app/api/profile')
     def cabinet_profile():

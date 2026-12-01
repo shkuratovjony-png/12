@@ -7,6 +7,8 @@ are intentionally untouched.
 """
 from datetime import datetime,timezone
 from functools import lru_cache
+from contextlib import contextmanager
+from contextvars import ContextVar
 from zoneinfo import ZoneInfo
 import math
 
@@ -101,12 +103,27 @@ def natal_pair(a,b):
         if label!="без точного мажорного аспекта" and len(details)<3:details.append(p+"–"+q+": "+label)
     return round(points/total*100),details
 
+# A ranking call can supply one immutable-in-scope lookup instead of two
+# short SQL reads for each candidate. ContextVar isolates concurrent requests.
+_NATAL_ROW_SNAPSHOT=ContextVar("natal_row_snapshot",default=None)
+
+@contextmanager
+def preloaded_natal_rows(rows):
+    token=_NATAL_ROW_SNAPSHOT.set({int(row["user_id"]):row for row in rows})
+    try:
+        yield
+    finally:
+        _NATAL_ROW_SNAPSHOT.reset(token)
+
+
 def wrap(existing):
     oldscore=existing["score"];oldastro=existing.get("pc_astro_pct")
     oldcopy=existing.get("pc_astro_copy");oldreasons=existing["reasons"]
     def extra(row):
         uid=rowvalue(row,"user_id")
         if not uid:return None
+        snapshot=_NATAL_ROW_SNAPSHOT.get()
+        if snapshot is not None:return snapshot.get(int(uid))
         try:return existing["one"]("SELECT * FROM natal_profile_data WHERE user_id=?",(int(uid),))
         except Exception:return None
     def pair(a,b):

@@ -23,7 +23,7 @@ from pair_web import _load as load_pair_token
 
 
 MOTION_DIST = Path(__file__).with_name("motion_site") / "dist"
-VERSION = "amvera-fastboot-20261201-1"
+VERSION = "amvera-consent-20261202-1"
 
 # Only these build artifacts are public and versioned. Never cache or
 # compress private API responses, user photos, or payment pages here.
@@ -393,71 +393,18 @@ def register_pair_motion(app,ns):
 
     @app.post("/s/m/request/<token>")
     def motion_request(token):
-        """A site-initiated proposal. Consent approval goes to Telegram.
-
-        Token links are signed, short-lived bearer capabilities. Without
-        Telegram WebApp auth, forwarded links may permit proposing on behalf
-        of a viewer; this is a test-only flow until account binding is added.
-        No Telegram contact is disclosed unless the recipient accepts.
-        """
+        """Old pages are navigation only; creation uses authenticated Mini App or checkout."""
         origin=request.headers.get("Origin","")
         site=request.headers.get("Sec-Fetch-Site","")
         if site and site not in ("same-origin","none"):abort(403)
-        if origin:
-            expected=urlsplit(request.host_url)
-            supplied=urlsplit(origin)
-            if supplied.scheme not in ("https","http") or supplied.netloc!=expected.netloc:abort(403)
+        if origin and urlsplit(origin).netloc!=urlsplit(request.host_url).netloc:abort(403)
         if request.content_length and request.content_length>1024:abort(413)
-        a,b,viewer,candidate=_pair_rows(token,ns)
-        switch=ns.get("web_contact_live")
-        membership=ns.get("web_premium_active")
-        pay_required=(bool(switch()) if callable(switch) else False) and not (
-            bool(membership(viewer)) if callable(membership) else False)
-        if pay_required:
-            return _response_headers(make_response({
-                "ok":False,"status":"payment_required",
-                "message":"Оформите покупку на сайте перед отправкой запроса.",
-                "checkout_url":"/billing/contact/"+token
-            },402))
-        get_existing=ns.get("cr_between")
-        if not callable(get_existing):
-            return _response_headers(make_response({"ok":False,"status":"error",
-               "message":"Отправка запроса пока недоступна."},503))
-        existing=get_existing(viewer,candidate)
-        if existing:
-            status=str(_value(existing,"status",""))
-            if status=="accepted":
-                return _response_headers(make_response({"ok":True,"status":"accepted",
-                  "message":"Вы уже подтвердили взаимное знакомство."}))
-            if status=="pending" and int(_value(existing,"requester_user_id",0))!=int(viewer):
-                return _response_headers(make_response({"ok":True,"status":"incoming",
-                  "message":"Этот человек уже прислал тебе запрос. Ответь на него в Telegram."}))
-        if not ns.get("ready") or not ns["ready"].wait(timeout=3):
-            return _response_headers(make_response({"ok":False,"status":"error",
-                "message":"Бот временно недоступен. Попробуй ещё раз."},503))
-        try:
-            send=ns["cr_send_request"]
-            loop=ns["loop"]
-            bot=ns["bot"].bot
-            future=__import__("asyncio").run_coroutine_threadsafe(
-                send(SimpleNamespace(bot=bot),viewer,candidate,_number(ns["score"],a,b)),loop)
-            status,request_id=future.result(timeout=18)
-        except FutureTimeout:
-            return _response_headers(make_response({"ok":False,"status":"error",
-                "message":"Сервер не подтвердил отправку. Проверь статус позднее."},503))
-        except Exception as exc:
-            print("[web-request] request failure "+type(exc).__name__+": "+str(exc)[:120],flush=True)
-            return _response_headers(make_response({"ok":False,"status":"error",
-                "message":"Не получилось отправить запрос. Повтори позднее."},503))
-        texts={
-            "sent":"💌 Запрос отправлен! Ждём решения второго человека в Telegram.",
-            "pending":"⏳ Запрос уже отправлен. Ждём ответ.",
-            "accepted":"💞 Вы оба согласились на знакомство."
-        }
-        ok=status in texts
-        return _response_headers(make_response({"ok":ok,"status":status if ok else "error",
-            "message":texts.get(status,"Telegram не подтвердил доставку. Нажми ещё раз немного позже.")},
-            200 if ok else 502))
+        _pair_rows(token,ns)
+        return _response_headers(make_response({
+            "ok":False,"status":"open_app","message":
+            "Открой разбор из Telegram. Там можно оформить оплату или использовать доступное право без доплаты."
+        },409))
+
 
     @app.post("/s/m/engaged/<token>")
     def motion_engaged(token):

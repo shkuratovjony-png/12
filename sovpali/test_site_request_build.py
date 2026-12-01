@@ -24,7 +24,8 @@ tree=ast.parse(source)
 func=lambda name:[n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name==name]
 assert func("cr_send_request"),"missing request sender"
 sender=func("cr_send_request")[-1]
-assert "communication_request_deliveries" in ast.get_source_segment(source,sender)
+assert "prepare(globals()" in ast.get_source_segment(source,sender)
+assert "delivery(globals()" in ast.get_source_segment(source,sender)
 callback=func("mp_callback")[-1]
 callback_src=ast.get_source_segment(source,callback)
 assert "if action in ('view','connect','buy')" in callback_src,"old Telegram buttons must redirect to the website"
@@ -57,6 +58,12 @@ with __import__("tempfile").TemporaryDirectory() as folder:
           score INTEGER,status TEXT,created_at TEXT,responded_at TEXT,UNIQUE(pair_low,pair_high)
         );
         CREATE TABLE communication_request_deliveries(request_id INTEGER PRIMARY KEY,sent_at TEXT);
+        CREATE TABLE intro_orders(id INTEGER PRIMARY KEY,pair_low INT,pair_high INT,buyer_user_id INT,target_user_id INT,
+          status TEXT,reservation_expires_at TEXT,response_expires_at TEXT,responded_at TEXT,closed_at TEXT,credit_reissued INT);
+        CREATE TABLE intro_participant_locks(order_id INT,expires_at TEXT);
+        CREATE TABLE billing_web_orders(order_id TEXT PRIMARY KEY,product_key TEXT,amount_kopecks INT,currency_code TEXT,status TEXT);
+        CREATE TABLE match_offers(recipient_user_id INT,subject_user_id INT,status TEXT);
+
         """)
         c.executemany("INSERT INTO users(id,tg_id,is_banned) VALUES(?,?,0)",[(11,1011),(22,2022)])
         c.executemany("""INSERT INTO profiles(
@@ -65,6 +72,14 @@ with __import__("tempfile").TemporaryDirectory() as folder:
              (11,"Ирина","Женщина","Екатеринбург","Серьёзные отношения","Семья","05.01.1990",None,"2026-11-03"),
              (22,"Джон","Мужчина","Москва","Серьёзные отношения","Семья","14.05.1993",None,"2026-11-03"),
         ])
+    from intro_consent import ensure_schema as consent_schema
+    from web_product_access import ensure_schema,bind_order
+    consent_schema(db);ensure_schema(db)
+    from datetime import timezone,timedelta
+    expiry=(datetime.now(timezone.utc)+timedelta(hours=1)).replace(tzinfo=None).isoformat()
+    execute("INSERT INTO intro_orders(id,pair_low,pair_high,buyer_user_id,target_user_id,status,response_expires_at) VALUES(1,11,22,11,22,'paid',?)",(expiry,))
+    execute("INSERT INTO billing_web_orders VALUES('mock-paid','contact',10000,'643','paid')")
+    bind_order(db,'mock-paid',11,'contact',22,1)
     def profile(uid):return one("SELECT * FROM profiles WHERE user_id=?",(int(uid),))
     def user(uid):return one("SELECT * FROM users WHERE id=?",(int(uid),))
     def between(a,b):
@@ -112,54 +127,24 @@ with __import__("tempfile").TemporaryDirectory() as folder:
     assert '"request_path"' in doc
     assert "Джон" in doc and '"score":88' in doc
     assert '"request_status":"ready"' in doc
-    # All previously sent payment links must now land on the FREE contact
-    # request at the bottom of the signed, personalized compatibility page.
-    for legacy in ("/s/m/checkout/","/s/pay/"):
-        old_link=pair_path.replace("/s/m/",legacy,1)
-        redirect_response=client.get(old_link)
-        assert redirect_response.status_code==302,(legacy,redirect_response.data[:160])
-        assert redirect_response.headers["Location"]==pair_path+"#sx-start"
-        assert "100" not in redirect_response.get_data(as_text=True)
-
-    assert client.post(pair_path.replace("/s/m/","/s/m/request/",1),
-         json={},headers={"Origin":"https://evil.example"}).status_code==403
+    # Old public web pages stay readable but direct request initiation
+    # now goes through the authenticated application. Normal paid fulfillment
+    # calls the exact same production sender and creates only one request.
     result=client.post(pair_path.replace("/s/m/","/s/m/request/",1),json={})
-    assert result.status_code==200,(result.status_code,result.data)
-    assert result.json["status"]=="sent",result.json
-    assert len(bot.sent)==1,"exactly one incoming request"
-    assert bot.sent[0][0]==2022,"send to John, not requester"
-    assert "Ирина" in bot.sent[0][1] and "88%" in bot.sent[0][1]
-    buttons=bot.sent[0][2]["reply_markup"].inline_keyboard[0]
-    assert len(buttons)==1,"one Mini App review button, not premature consent buttons"
-    assert buttons[0].web_app is not None
-    assert buttons[0].callback_data is None
-    assert buttons[0].web_app.url.startswith("https://example.test/s/mini/")
-    assert "Посмотреть совместимость" in buttons[0].text
-    again=client.post(pair_path.replace("/s/m/","/s/m/request/",1),json={})
-    assert again.json["status"]=="pending",again.data
-    assert len(bot.sent)==1,"repeat must not notify target again"
-    reverse=pair_link("https://example.test",22,11,ns["FLASK_SECRET"])
-    reverse_path=reverse.replace("https://example.test","")
-    incoming=client.post(reverse_path.replace("/s/m/","/s/m/request/",1),json={})
-    assert incoming.json["status"]=="incoming",incoming.data
-    assert len(bot.sent)==1,"opposite person cannot send a second crossing request"
-    status=client.get(pair_path).get_data(as_text=True)
-    assert '"request_status":"pending"' in status
-    # Simulate the old bug: the pending DB row exists, but Telegram
-    # never confirmed delivery, so the web button must allow a retry.
-    execute("DELETE FROM communication_request_deliveries")
-    retry_page=client.get(pair_path).get_data(as_text=True)
-    assert '"request_status":"ready"' in retry_page, (
-        "undelivered pending requests must not disable the free action"
-    )
-    resent=client.post(pair_path.replace("/s/m/","/s/m/request/",1),json={})
-    assert resent.json["status"]=="sent",resent.data
-    assert len(bot.sent)==2,"one explicit retry after missing delivery receipt"
-    assert '"request_status":"pending"' in client.get(pair_path).get_data(as_text=True)
-    execute("UPDATE communication_requests SET status='accepted'")
-    accepted=client.post(pair_path.replace("/s/m/","/s/m/request/",1),json={})
-    assert accepted.json["status"]=="accepted"
-    assert len(bot.sent)==2
+    assert result.status_code==409 and result.json['status']=='open_app'
+    assert not bot.sent
+    send=space['cr_send_request']
+    def dispatch():
+        return asyncio.run_coroutine_threadsafe(send(SimpleNamespace(bot=bot),11,22,88),loop).result(5)
+    state,rid=dispatch()
+    assert state=='sent' and len(bot.sent)==1 and bot.sent[0][0]==2022
+    assert 'Ирина' in bot.sent[0][1] and '88%' in bot.sent[0][1]
+    buttons=bot.sent[0][2]['reply_markup'].inline_keyboard[0]
+    assert len(buttons)==1 and buttons[0].web_app is not None
+    assert dispatch()==('pending',rid) and len(bot.sent)==1
+    from intro_consent import decide
+    assert decide(ns,rid,22,'accept')==('accepted',11)
+    assert dispatch()==('accepted',rid) and len(bot.sent)==1
     loop.call_soon_threadsafe(loop.stop);worker.join(timeout=2);loop.close()
 
 front=Path("motion_site/src/Premium.tsx").read_text(encoding="utf-8")
@@ -170,4 +155,4 @@ assert 'ПРОДОЛЖИТЬ <ArrowUpRight' not in front
 assert "requestStatus" in front
 assert "ПОДРОБНЫЙ РАЗБОР" in front
 
-print("[test] website-only CTA, nationwide pair, Telegram approval, no double sends PASS",flush=True)
+print("[test] legacy navigation, verified paid nationwide sender, Telegram approval, no double sends PASS",flush=True)

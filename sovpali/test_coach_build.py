@@ -143,8 +143,8 @@ with TemporaryDirectory() as folder:
 
 src=Path("app.py").read_text(encoding="utf-8")
 ast.parse(src)
-assert "await coach_after_contact(ctx.bot, requester_uid, target_uid)" in src
-assert "await coach_after_contact(ctx.bot, recipient_uid, subject_uid)" in src
+assert "await coach_after_contact(ctx.bot,buyer,uid)" in src
+assert "kb=ioc_contact_keyboard(buyer,uid,rid)" in src
 assert "register_coach(app,globals())" in src
 assert "register_pair_motion(app, globals())" in src
 assert "async def cr_send_request(" in src

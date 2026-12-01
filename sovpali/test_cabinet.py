@@ -34,6 +34,8 @@ class CabinetTest(unittest.TestCase):
     for uid in (1,2,3):self.c.execute('INSERT INTO profiles VALUES(?,?,?,?,?,?,?,?,?,?)',(uid,'Имя'+str(uid),'Мужчина','Женщина','01.01.1990','Город','Владивосток','Серьёзные отношения','Семья',None))
     @contextmanager
     def db():yield self.c
+    from intro_consent import ensure_schema
+    ensure_schema(db)
     def one(sql,args=()):return self.c.execute(sql,args).fetchone()
     def many(sql,args=()):return self.c.execute(sql,args).fetchall()
     self.views=[];self.saves=[]
@@ -68,11 +70,11 @@ class CabinetTest(unittest.TestCase):
     r=self.client.post('/s/app/api/pair',json={'candidate_id':2},headers=headers())
     self.assertEqual(r.status_code,200);self.assertEqual(r.json['score'],87);self.assertEqual(self.views,[(1,2)])
     self.assertIsNone(r.json['contact_url']);self.assertNotIn('username',r.json['candidate'])
- def test_contact_initiator_only(self):
+ def test_historical_contact_requires_reconciliation(self):
     self.c.execute("INSERT INTO communication_requests VALUES(1,1,2,'accepted','2026-01-01')")
     a=enrich_pair({'request_status':'accepted'},self.ns,1,2);b=enrich_pair({'request_status':'accepted'},self.ns,2,1)
-    self.assertEqual(a['contact_url'],'https://t.me/candidate');self.assertIsNone(b['contact_url'])
-    self.assertEqual(b['request_status'],'accepted_target')
+    self.assertIsNone(a['contact_url']);self.assertIsNone(b['contact_url'])
+    self.assertEqual(a['request_status'],'review');self.assertEqual(b['request_status'],'review')
  def test_paid_sending_is_not_offered_for_payment_again(self):
     self.c.execute("UPDATE web_purchase_bindings SET binding_status='sending' WHERE billing_order_id='mine'")
     data=enrich_pair({'request_status':'ready'},self.ns,1,2)
