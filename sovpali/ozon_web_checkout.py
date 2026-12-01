@@ -114,8 +114,14 @@ def _post(path, payload):
     from runtime_policy import is_standby
     if is_standby():
         raise RuntimeError("Bank API is disabled in standby")
-    response = requests.post(_api_base() + path, json=payload, timeout=(5, 15),
-                             headers={"Accept": "application/json"})
+    started=time.monotonic()
+    try:
+        response = requests.post(_api_base() + path, json=payload, timeout=(5, 15),
+                                 headers={"Accept": "application/json"})
+    except requests.RequestException as exc:
+        print("OZON_API_TRANSPORT_ERROR",path,type(exc).__name__,round(time.monotonic()-started,3),flush=True)
+        raise
+    print("OZON_API_HTTP",path,response.status_code,round(time.monotonic()-started,3),flush=True)
     try:
         response.raise_for_status()
     except requests.HTTPError:

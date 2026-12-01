@@ -81,12 +81,17 @@ with tempfile.TemporaryDirectory() as tmp:
         with db() as c:
             assert c.execute("SELECT count(*) FROM billing_web_orders").fetchone()[0]==0
 
-        launch=client.get("/billing/ozon/launch/"+ticket)
-        assert launch.status_code==303 and launch.location==url
-        assert launch.headers["Referrer-Policy"]=="no-referrer"
+        shell=client.get("/billing/ozon/launch/"+ticket)
+        assert shell.status_code==200 and b"amvera-checkout-20261201-1" in shell.data
+        assert shell.headers["Referrer-Policy"]=="no-referrer"
+        assert bank.call_count==0 and reservations==[],"GET must not create an order"
+        forbidden=client.post("/billing/ozon/launch/"+ticket,json={},headers={"Origin":"https://evil.example"})
+        assert forbidden.status_code==403 and bank.call_count==0
+        launch=client.post("/billing/ozon/launch/"+ticket,json={})
+        assert launch.status_code==200 and launch.json["url"]==url
         assert bank.call_count==1 and reservations==[(1,2,100)]
-        again=client.get("/billing/ozon/launch/"+ticket)
-        assert again.status_code==303 and bank.call_count==1,"Reopening must reuse same Ozon order"
+        again=client.post("/billing/ozon/launch/"+ticket,json={})
+        assert again.status_code==200 and again.json["url"]==url and bank.call_count==1,"Reopening must reuse same Ozon order"
 
         with patch("web_intro_fulfillment.verify_and_fulfill",return_value="pending"):
             pending=client.post("/s/app/api/checkout/status",json={"ticket":ticket},headers=headers)
@@ -113,7 +118,7 @@ with tempfile.TemporaryDirectory() as tmp:
         cancelled=client.post("/s/app/api/checkout/cancel",
              json={"ticket":unused_token},headers=headers)
         assert cancelled.status_code==200 and cancelled.json["cancelled"] is True
-        assert client.get("/billing/ozon/launch/"+unused_token).status_code==410
+        assert client.post("/billing/ozon/launch/"+unused_token,json={}).status_code==410
         assert bank.call_count==1,"Cancelling an unused checkout must not call Ozon"
 
         premium={"sku":"premium","candidate_id":None,"email":"vip@example.ru",
@@ -121,8 +126,10 @@ with tempfile.TemporaryDirectory() as tmp:
         prepared_vip=client.post("/s/app/api/checkout/prepare",json=premium,headers=headers)
         assert prepared_vip.status_code==200,prepared_vip.json
         assert bank.call_count==1
-        vip=client.get("/billing/ozon/launch/"+prepared_vip.json["ticket"])
-        assert vip.status_code==303 and vip.location==url
+        vip_shell=client.get("/billing/ozon/launch/"+prepared_vip.json["ticket"])
+        assert vip_shell.status_code==200 and bank.call_count==1
+        vip=client.post("/billing/ozon/launch/"+prepared_vip.json["ticket"],json={})
+        assert vip.status_code==200 and vip.json["url"]==url
         assert client.post("/s/app/api/checkout/cancel",
             json={"ticket":prepared_vip.json["ticket"]},headers=headers).status_code==409
         assert bank.call_count==2
@@ -130,7 +137,7 @@ with tempfile.TemporaryDirectory() as tmp:
         with db() as c:
             c.execute("UPDATE billing_checkout_tickets SET created_at='2000-01-01T00:00:00+00:00' WHERE token=?",
                       (prepared_vip.json["ticket"],))
-        old=client.get("/billing/ozon/launch/"+prepared_vip.json["ticket"])
+        old=client.post("/billing/ozon/launch/"+prepared_vip.json["ticket"],json={})
         assert old.status_code==410
         assert bank.call_count==2
 

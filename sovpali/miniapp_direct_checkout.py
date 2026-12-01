@@ -1,5 +1,5 @@
 """Verified Mini App payment creation without merchant intermediary page."""
-import os,re,secrets,requests,html
+import os,re,secrets,requests,html,time,threading
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 from flask import request,jsonify,redirect,make_response
@@ -322,47 +322,79 @@ def register_miniapp_checkout(app,ns):
                 VALUES(?,?,?,?,?,?,?)""",(token,uid,sku,cid,email,intent,_now()))
         return reply({"ticket":token,"url":base+"/billing/ozon/launch/"+token})
 
+    # A browser GET renders immediately and cannot create an Ozon order.
+    # The opaque, short-lived ticket remains the checkout capability.
     @app.get("/billing/ozon/launch/<token>")
     def miniapp_ozon_browser_launch(token):
-        """External browser follows a 303 to Ozon hosted payment without an intermediate page."""
-        ticket=_bridge_ticket(token,max_age_seconds=900)
-        if not ticket:
-            return make_response("Ссылка оформления устарела. Вернись в «Совпали» и открой оплату заново.",410)
-        uid,sku,email,intent=(int(ticket["buyer_user_id"]),str(ticket["sku"]),
-                              str(ticket["receipt_email"]),str(ticket["intent"]))
-        user=ns["one"]("SELECT id,is_banned FROM users WHERE id=?",(uid,))
-        if not user or int(user["is_banned"] or 0):
-            return make_response("Анкета недоступна.",403)
-        if not _sales_ready():
-            return make_response("Оформление временно недоступно. Деньги не списаны.",503)
-        # The cancel endpoint shares this lock. A cancelled ticket can
-        # never start creating an Ozon order after the cancellation succeeds.
-        with _LOCK:
+        from checkout_browser import checkout_shell
+        if not re.fullmatch(r"[a-f0-9]{32}",token):
+            return make_response("Ссылка оформления недействительна. Открой оплату из Telegram.",410)
+        return checkout_shell()
+
+    @app.post("/billing/ozon/launch/<token>")
+    def miniapp_ozon_browser_create(token):
+        start=time.monotonic()
+        origin=request.headers.get("Origin","").rstrip("/")
+        canonical=_public_payment_origin()
+        if not canonical or (origin and origin!=canonical):
+            return reply({"message":"Открой оплату заново из «Совпали»."},403)
+        if (request.content_length or 0)>1024:
+            return reply({"message":"Неверный запрос."},413)
+        # Bound contention with other payment requests; never queue indefinitely.
+        if not _LOCK.acquire(timeout=3):
+            return reply({"message":"Другой запрос оплаты ещё выполняется. Проверь заказ ещё раз.","retryable":True},503)
+        try:
             ticket=_bridge_ticket(token,max_age_seconds=900)
             if not ticket:
-                return make_response("Оформление отменено или ссылка устарела.",410)
+                return reply({"message":"Ссылка оформления устарела или отменена. Вернись в «Совпали» и открой оплату заново."},410)
+            uid,sku,email,intent=(int(ticket["buyer_user_id"]),str(ticket["sku"]),
+                                  str(ticket["receipt_email"]),str(ticket["intent"]))
+            user=ns["one"]("SELECT id,is_banned FROM users WHERE id=?",(uid,))
+            if not user or int(user["is_banned"] or 0):
+                return reply({"message":"Анкета недоступна."},403)
+            if not _sales_ready() or sku not in ("contact","premium") or not ns.get("web_"+sku+"_live",lambda:False)():
+                return reply({"message":"Оформление временно недоступно. Проверь статус заказа."},503)
+            print("AMVERA_CHECKOUT_CREATE_START",sku,flush=True)
             if sku=="contact":
                 result=_new_contact_order(uid,int(ticket["candidate_id"]),email,intent)
-            elif sku=="premium":
-                result=_new_premium_order(uid,email,intent)
             else:
-                return make_response("Неизвестный продукт.",400)
-        payload=result.get_json(silent=True) or {}
-        if result.status_code!=200 or not _hosted(payload.get("url")):
-            reason=html.escape(str(payload.get("message") or "Не удалось создать платёж."),quote=True)
-            r=make_response("<!doctype html><html lang='ru'><meta charset='utf-8'>"
-                "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                "<title>Совпали · Оплата</title><body style='font:18px/1.6 system-ui;padding:30px'>"
-                "<h2>Оплата не открылась</h2><p>"+reason+"</p>"
-                "<p>Вернись в Telegram → «Совпали» и проверь статус заказа.</p></body></html>",
-                result.status_code if result.status_code>=400 else 503)
-            r.headers["Cache-Control"]="private, no-store"
-            r.headers["Referrer-Policy"]="no-referrer"
-            return r
-        res=redirect(payload["url"],code=303)
-        res.headers["Cache-Control"]="private, no-store"
-        res.headers["Referrer-Policy"]="no-referrer"
-        return res
+                result=_new_premium_order(uid,email,intent)
+            payload=result.get_json(silent=True) or {}
+            print("AMVERA_CHECKOUT_CREATE_RESULT",sku,result.status_code,
+                  round(time.monotonic()-start,3),"reused",bool(payload.get("reused")),flush=True)
+            if result.status_code!=200 or not _hosted(payload.get("url")):
+                return reply({"message":str(payload.get("message") or "Банк не вернул платёжную ссылку. Проверь статус заказа в Telegram.")},
+                             result.status_code if result.status_code>=400 else 503)
+            return reply({"url":payload["url"]})
+        except Exception as exc:
+            print("AMVERA_CHECKOUT_CREATE_ERROR",type(exc).__name__,round(time.monotonic()-start,3),flush=True)
+            return reply({"message":"Не удалось получить ответ о заказе. Вернись в Telegram и проверь его статус. Не оплачивай повторно, если платёж уже совершён."},503)
+        finally:
+            _LOCK.release()
+
+    # Read-only connectivity probe runs once at startup, never on a customer GET.
+    # It sends no API keys, order IDs, customer data or payment requests.
+    from checkout_browser import VERSION as CHECKOUT_VERSION
+    transport={"status":"not_checked"}
+    @app.get("/billing/ozon/health")
+    def miniapp_checkout_health():
+        return reply({"version":CHECKOUT_VERSION,"bank_transport":dict(transport)})
+    def probe_transport():
+        from ozon_web_checkout import _api_base
+        base=_api_base()
+        t=time.monotonic()
+        if not base:
+            transport.update(status="not_configured")
+            return
+        try:
+            response=requests.get(base+"/",timeout=(5,8),allow_redirects=False)
+            transport.update(status="reachable",http=response.status_code,seconds=round(time.monotonic()-t,3))
+        except requests.RequestException as exc:
+            transport.update(status="unreachable",error=type(exc).__name__,seconds=round(time.monotonic()-t,3))
+        print("AMVERA_CHECKOUT_BANK_TRANSPORT",transport,flush=True)
+    from runtime_policy import is_standby
+    if not is_standby() and os.getenv("SOVPALI_TELEGRAM_TRANSPORT")=="polling":
+        threading.Thread(target=probe_transport,daemon=True,name="ozon-connectivity-check").start()
 
     def _ticket_order(ticket,uid):
         sku=str(ticket["sku"])
