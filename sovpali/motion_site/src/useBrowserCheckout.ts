@@ -15,7 +15,7 @@ async function postCheckout(path:string,body:object){
   body:JSON.stringify(body),signal:timeoutSignal(25000)
  });
  const result=await response.json().catch(()=>null);
- if(!response.ok)throw new Error(result?.message||'Не удалось подготовить оплату. Попробуй ещё раз.');
+ if(!response.ok)throw Object.assign(new Error(result?.message||'Не удалось подготовить оплату. Попробуй ещё раз.'),{checkoutStatus:result?.status});
  return result;
 }
 
@@ -116,11 +116,22 @@ export function useBrowserCheckout(
   }catch(err){setStarted(false);setError((err as Error).message)}
  };
 
+ const resetExpired=(ticketOnly=false)=>{
+  try{sessionStorage.removeItem(pendingKey)}catch{}
+  confirmed.current=false;
+  setStarted(false);setPrepared(null);setHasOrder(false);setBankLink('');
+  setManualLink('');setCopyHint('');setError('');
+  intent.current=(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')
+    ?crypto.randomUUID().replace(/-/g,''):String(Date.now())+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+  setStatusText(ticketOnly?'Оформление устарело. При новом переходе проверим прежние платежи.':'Старая платёжная ссылка истекла. Можно оформить новую оплату.');
+  setRetry(v=>v+1);
+ };
  const checkStatus=async()=>{
   if(!started||!prepared||checking.current||confirmed.current||document.visibilityState==='hidden')return;
   checking.current=true;
   try{
    const data:PaymentState=await postCheckout('/s/app/api/checkout/status',{ticket:prepared.ticket});
+   if(data.status==='expired'){resetExpired();return}
    setHasOrder(Boolean(data.has_order));
    const url=String(data.payment_url||'');
    try{
@@ -142,7 +153,7 @@ export function useBrowserCheckout(
    }else{
     setStatusText('Ожидаем подтверждение Ozon. Если оплатил, вернись сюда — статус обновится.');
    }
-  }catch(err){setStatusText((err as Error).message)}
+  }catch(err){if((err as {checkoutStatus?:string}).checkoutStatus==='ticket_expired')resetExpired(true);else setStatusText((err as Error).message)}
   finally{checking.current=false}
  };
  // Recovery stays available when the OS opens the Ozon shopping app
@@ -159,6 +170,7 @@ export function useBrowserCheckout(
   if(!link){
    try{
     const state:PaymentState=await postCheckout('/s/app/api/checkout/status',{ticket:prepared.ticket});
+    if(state.status==='expired'){resetExpired();return}
     if(state.paid){setStatusText('Оплата уже подтверждена. Возвращаться к оплате не нужно.');return}
     if(!state.payment_url){
       setCopyHint('Платёжная ссылка ещё не создана. Нажми «Открыть оплату ещё раз», затем повтори копирование.');
@@ -169,7 +181,7 @@ export function useBrowserCheckout(
     if(target.protocol!=='https:'||!(host.endsWith('.ozon.ru')||host.endsWith('.ozonpay.ru')))
       throw new Error('Неверная ссылка Ozon.');
     link=target.href;setBankLink(link);
-   }catch(err){setCopyHint((err as Error).message);return}
+   }catch(err){if((err as {checkoutStatus?:string}).checkoutStatus==='ticket_expired')resetExpired(true);else setCopyHint((err as Error).message);return}
   }
   try{
    await navigator.clipboard.writeText(link);

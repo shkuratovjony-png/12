@@ -59,6 +59,7 @@ with tempfile.TemporaryDirectory() as tmp:
     env={"WEBHOOK_BASE_URL":"https://one2-1o22.onrender.com"}
     with patch.dict(os.environ,env):
         with patch("miniapp_direct_checkout._sales_ready",return_value=True), \
+           patch("ozon_web_checkout._verify",return_value="pending"), \
              patch("miniapp_direct_checkout.validate_init_data",return_value=20001), \
              patch("pair_cabinet.history_ids",return_value=[]), \
              patch("pair_cabinet.can_open",return_value=True), \

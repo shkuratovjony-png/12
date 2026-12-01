@@ -66,6 +66,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with patch.dict(os.environ,{"WEBHOOK_BASE_URL":"https://one2-1o22.onrender.com"}):
       with patch("miniapp_direct_checkout.validate_init_data",return_value=20001), \
            patch("miniapp_direct_checkout._sales_ready",return_value=True), \
+           patch("ozon_web_checkout._verify",return_value="pending"), \
            patch("miniapp_direct_checkout._create_fiscal",
                  return_value=(url,"bank-id","bank-ext")) as bank, \
            patch("pair_cabinet.history_ids",return_value=[]), \
@@ -82,7 +83,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert c.execute("SELECT count(*) FROM billing_web_orders").fetchone()[0]==0
 
         shell=client.get("/billing/ozon/launch/"+ticket)
-        assert shell.status_code==200 and b"amvera-checkout-20261201-1" in shell.data
+        assert shell.status_code==200 and b"amvera-checkout-20261202-2" in shell.data
         assert shell.headers["Referrer-Policy"]=="no-referrer"
         assert bank.call_count==0 and reservations==[],"GET must not create an order"
         forbidden=client.post("/billing/ozon/launch/"+ticket,json={},headers={"Origin":"https://evil.example"})

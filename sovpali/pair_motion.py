@@ -23,7 +23,7 @@ from pair_web import _load as load_pair_token
 
 
 MOTION_DIST = Path(__file__).with_name("motion_site") / "dist"
-VERSION = "amvera-consent-20261202-1"
+VERSION = "amvera-consent-20261202-2"
 
 # Only these build artifacts are public and versioned. Never cache or
 # compress private API responses, user photos, or payment pages here.

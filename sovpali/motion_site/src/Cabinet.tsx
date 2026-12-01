@@ -154,6 +154,7 @@ function PairView({pair,onBack,onUpdate,botUrl,onRefresh,onNext,onBrowse,onSkip,
        placeholder="name@example.ru" disabled={checkout.busy||checkout.started}/>
      <small>Чек придёт на указанный email. Оплата картой или СБП — на странице Ozon во внешнем браузере.</small>
      {checkout.error&&<p className="checkout-error" role="alert">{checkout.error}</p>}
+     {!checkout.started&&checkout.statusText&&<p className="checkout-lead" role="status">{checkout.statusText}</p>}
      {checkout.started?<div className="checkout-recovery">
        <p role="status" className="checkout-lead">{checkout.statusText}</p>
        <button type="button" className="checkout-confirm" onClick={checkout.reopen}>Открыть оплату ещё раз <ArrowUpRight size={18}/></button>
@@ -209,6 +210,7 @@ function PremiumCard({path,active=false,until,demo=false}:{path?:string;active?:
       disabled={checkout.busy||checkout.started}/>
     <small>Чек на почту. Картой или СБП можно оплатить на странице Ozon во внешнем браузере.</small>
     {checkout.error&&<p role="alert" className="checkout-error">{checkout.error}</p>}
+    {!checkout.started&&checkout.statusText&&<p className="checkout-lead" role="status">{checkout.statusText}</p>}
     {checkout.started?<div className="checkout-recovery">
       <p role="status" className="checkout-lead">{checkout.statusText}</p>
       <button type="button" className="checkout-confirm" onClick={checkout.reopen}>Открыть оплату ещё раз <ArrowUpRight size={18}/></button>

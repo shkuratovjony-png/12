@@ -354,14 +354,32 @@ def _verify(order, db):
         # Ozon may omit amount in getOrderDetails. The bank order was created
         # with our signed exact price, and its immutable provider ID matches.
         state = str(item.get("status") or "").upper()
+        if state in ("EXPIRED","STATUS_EXPIRED"):
+            # Only a terminal bank status AND the full unpaid balance for
+            # this verified order justify replacing a checkout. Never infer
+            # expiration merely from age, a browser redirect or an HTTP error.
+            remaining=item.get("remainingAmount")
+            try:
+                unpaid=(isinstance(remaining,dict) and str(remaining.get("currencyCode"))==CURRENCY
+                    and int(remaining.get("value"))==int(order["amount_kopecks"]))
+            except (ValueError,TypeError):
+                unpaid=False
+            if not unpaid:return "checking"
+            with db() as conn:
+                changed=conn.execute("""UPDATE billing_web_orders SET status='expired',updated_at=?
+                    WHERE order_id=? AND status='pending' RETURNING status""",(_now(),order_id)).fetchone()
+                actual=changed or conn.execute("SELECT status FROM billing_web_orders WHERE order_id=?",(order_id,)).fetchone()
+            if changed:print("AMVERA_PAYMENT_EXPIRED_UNPAID",str(order["product_key"]),flush=True)
+            return str(actual["status"]) if actual else "checking"
         if state not in ("PAID", "STATUS_PAID", "PAYMENT_CONFIRMED", "COMPLETED", "ORDER_PAID"):
             return "pending" if state else "checking"
         stamp = _now()
         with db() as conn:
-            conn.execute("""UPDATE billing_web_orders SET status='paid',paid_at=?,updated_at=?
-                            WHERE order_id=? AND status='pending'""",
-                         (stamp, stamp, order_id))
-        return "paid"
+            changed=conn.execute("""UPDATE billing_web_orders SET status='paid',paid_at=?,updated_at=?
+                            WHERE order_id=? AND status IN ('pending','expired') RETURNING status""",
+                         (stamp, stamp, order_id)).fetchone()
+            actual=changed or conn.execute("SELECT status FROM billing_web_orders WHERE order_id=?",(order_id,)).fetchone()
+        return "paid" if actual and actual["status"]=="paid" else "checking"
     candidates = [
         ("extId", order["provider_order_ext_id"]) if order["method"] == "card" else ("id", order["provider_payment_id"]),
         ("id", order["provider_payment_id"]),

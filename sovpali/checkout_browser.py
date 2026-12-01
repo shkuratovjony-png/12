@@ -1,6 +1,6 @@
 """Small independent external checkout page, with no external assets or secrets."""
 from flask import make_response
-VERSION="amvera-checkout-20261201-1"
+VERSION="amvera-checkout-20261202-2"
 
 def checkout_shell():
     markup="""<!doctype html><html lang="ru"><head><meta charset="utf-8">
@@ -14,7 +14,7 @@ a,button{box-sizing:border-box;width:100%;border:0;border-radius:20px;padding:13
 a[hidden],button[hidden]{display:none}a.secondary{background:transparent;color:#aa607d}
 .spinner{width:26px;height:26px;border:3px solid #edd3df;border-top-color:#aa607d;border-radius:50%;animation:spin 1s linear infinite;margin:22px}
 @keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
-</style></head><body><main data-checkout-version="amvera-checkout-20261201-1">
+</style></head><body><main data-checkout-version="amvera-checkout-20261202-2">
 <strong>♡ совпали.</strong><div id="spinner" class="spinner" aria-hidden="true"></div>
 <h1 id="title">Открываем оплату</h1><p id="status" role="status" aria-live="polite">Подключаемся к Ozon Pay. Подожди немного.</p>
 <a id="bank-link" hidden rel="noreferrer">Перейти к оплате Ozon</a>
@@ -39,7 +39,12 @@ function start(){
   if(!result.ok){showError(result.data.message||'Банк не подтвердил создание заказа. Проверь статус в Telegram.',result.data.retryable===true);return;}
   if(!trusted(result.data.url)){showError('Банк не вернул безопасную ссылку. Вернись в Telegram.',false);return;}
   spinner.hidden=true;spinner.style.display='none';title.textContent='Платёжная страница готова';status.textContent='Если Ozon не откроется автоматически, нажми кнопку ниже.';
-  link.href=result.data.url;link.hidden=false;setTimeout(function(){location.assign(link.href);},350);
+  link.href=result.data.url;link.hidden=false;
+  // One automatic transition per page/ticket. If the user returns, keep
+  // the explicit button instead of bouncing between Telegram and the bank.
+  var key='sovpali-checkout-opened:'+location.pathname,opened=false;
+  try{opened=sessionStorage.getItem(key)==='1';sessionStorage.setItem(key,'1');}catch(e){}
+  if(!opened)setTimeout(function(){location.replace(link.href);},350);
  }).catch(function(){if(done)return;done=true;clearTimeout(deadline);busy=false;showError('Соединение прервалось. Проверь статус заказа в Telegram. Если ты уже оплатил, повторно не плати.',false);});
 }
 retry.addEventListener('click',start);start();

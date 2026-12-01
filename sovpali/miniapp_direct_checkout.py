@@ -36,6 +36,11 @@ def register_miniapp_checkout(app,ns):
             token TEXT PRIMARY KEY,
             revoked_at TEXT NOT NULL
           );
+          CREATE TABLE IF NOT EXISTS billing_checkout_ticket_orders (
+            token TEXT PRIMARY KEY,
+            billing_order_id TEXT NOT NULL,
+            linked_at TEXT NOT NULL
+          );
         """)
 
     def reply(data,status=200):
@@ -44,6 +49,60 @@ def register_miniapp_checkout(app,ns):
         res.headers["Referrer-Policy"]="no-referrer"
         res.headers["X-Content-Type-Options"]="nosniff"
         return res
+
+    def _release_expired_contact(order):
+        if order["product_key"]!="contact":return
+        with db() as c:
+            binding=c.execute("SELECT linked_intro_id FROM web_purchase_bindings WHERE billing_order_id=?",
+                             (order["order_id"],)).fetchone()
+        if binding and binding["linked_intro_id"]:
+            try:ns["ip_close"](int(binding["linked_intro_id"]))
+            except Exception as exc:app.logger.warning("Expired checkout reservation cleanup deferred: %s",type(exc).__name__)
+
+    def _previous_checkout(uid,sku,cid,nonce):
+        """Use an active bank order only after confirming it is still payable.
+        Called under the checkout lock; expired rows remain in the ledger.
+        """
+        from ozon_web_checkout import _verify
+        condition="b.buyer_user_id=? AND b.sku=?"
+        params=[uid,sku]
+        if sku=="contact":condition+=" AND b.target_user_id=?";params.append(cid)
+        join=" FROM billing_web_orders o JOIN web_purchase_bindings b ON b.billing_order_id=o.order_id "
+        states="o.status IN ('initiating','pending','paid')" if sku=="contact" else "(o.status IN ('initiating','pending') OR (o.status='paid' AND b.binding_status!='delivered'))"
+        with db() as c:
+            exact=c.execute("SELECT o.*"+join+"WHERE "+condition+" AND o.browser_nonce=?",(*params,nonce)).fetchone()
+            occupied=c.execute("SELECT 1 FROM billing_web_orders WHERE browser_nonce=?",(nonce,)).fetchone()
+            active=c.execute("SELECT o.*"+join+"WHERE "+condition+" AND "+states+
+                 " ORDER BY CASE WHEN o.status='paid' THEN 0 ELSE 1 END,o.created_at DESC,o.order_id LIMIT 7",tuple(params)).fetchall()
+        if occupied and not exact:
+            return reply({"message":"Оформление уже используется. Обнови экран оплаты."},409),nonce
+        if exact and exact["status"]=="paid":
+            return reply({"message":"Оплата уже подтверждена. Проверь статус."},409),nonce
+        if exact and exact["status"]=="expired":
+            nonce += "-retry-"+secrets.token_hex(8)
+            _release_expired_contact(exact)
+        elif exact and exact["status"]=="init_failed" and not exact["checkout_url"] and not exact["provider_payment_id"]:
+            nonce += "-retry-"+secrets.token_hex(8)
+        elif exact and exact["status"] not in ("initiating","pending","paid"):
+            return reply({"message":"Статус прежнего заказа проверяется. Не оплачивай повторно."},409),nonce
+        for previous in active[:6]:
+            if previous["status"]=="paid":
+                return reply({"message":"Оплата уже подтверждена. Проверь статус."},409),nonce
+            if previous["status"]=="initiating" or not previous["checkout_url"] or not _hosted(previous["checkout_url"]):
+                return reply({"message":"Заказ уже создаётся. Проверь оплату перед повтором."},409),nonce
+            state=_verify(previous,db)
+            if state=="expired":
+                _release_expired_contact(previous)
+                if previous["browser_nonce"]==nonce:nonce += "-retry-"+secrets.token_hex(8)
+                continue
+            if state=="paid":
+                return reply({"message":"Оплата уже подтверждена. Проверь статус."},409),nonce
+            if state!="pending":
+                return reply({"message":"Банк пока не подтвердил актуальность прежней ссылки. Проверь заказ чуть позже; новый платёж не создавался.","retryable":True},503),nonce
+            return reply({"url":previous["checkout_url"],"order_id":previous["order_id"],"reused":True}),nonce
+        if len(active)>6:
+            return reply({"message":"Проверяем более ранние заказы. Попробуй ещё раз чуть позже.","retryable":True},503),nonce
+        return None,nonce
 
     def _new_contact_order(uid,cid,email,intent):
         from pair_cabinet import history_ids,can_open
@@ -62,27 +121,8 @@ def register_miniapp_checkout(app,ns):
 
         nonce="mini-"+str(uid)+"-"+intent
         with _LOCK:
-            with db() as c:
-                previous=c.execute("SELECT * FROM billing_web_orders WHERE browser_nonce=?",(nonce,)).fetchone()
-                # A bank-rejected attempt never yielded a payment link.
-                # Preserve its order/audit row, but do not let its stable Mini App
-                # intent block a fresh attempt forever. Other active orders are
-                # still checked below and reused, preventing duplicate checkout.
-                if previous and previous["status"]=="init_failed" and not previous["checkout_url"] and not previous["provider_payment_id"]:
-                    previous=None
-                    nonce += "-retry-" + secrets.token_hex(8)
-                if not previous:
-                    previous=c.execute("""SELECT o.* FROM billing_web_orders o
-                      JOIN web_purchase_bindings b ON b.billing_order_id=o.order_id
-                      WHERE b.buyer_user_id=? AND b.target_user_id=? AND b.sku='contact'
-                        AND o.status IN ('initiating','pending','paid')
-                      ORDER BY o.created_at DESC LIMIT 1""",(uid,cid)).fetchone()
-            if previous:
-                if previous["status"]=="paid":
-                    return reply({"message":"Оплата уже подтверждена, проверь статус."},409)
-                if previous["checkout_url"] and _hosted(previous["checkout_url"]):
-                    return reply({"url":previous["checkout_url"],"reused":True})
-                return reply({"message":"Заказ уже создаётся. Проверь оплату перед повтором."},409)
+            existing_response,nonce=_previous_checkout(uid,"contact",cid,nonce)
+            if existing_response is not None:return existing_response
 
             result,reserved=ns["ip_reserve_intro"](uid,cid,100)
             if result!="reserved" or not reserved:
@@ -160,25 +200,10 @@ def register_miniapp_checkout(app,ns):
     def _new_premium_order(uid,email,intent):
         nonce="mini-premium-"+str(uid)+"-"+intent
         with _LOCK:
-            with db() as c:
-                previous=c.execute("SELECT * FROM billing_web_orders WHERE browser_nonce=?",(nonce,)).fetchone()
-                if previous and previous["status"]=="init_failed" and not previous["checkout_url"] and not previous["provider_payment_id"]:
-                    previous=None
-                    nonce += "-retry-" + secrets.token_hex(8)
-                if not previous:
-                    previous=c.execute("""SELECT o.* FROM billing_web_orders o
-                      JOIN web_purchase_bindings b ON b.billing_order_id=o.order_id
-                      WHERE b.buyer_user_id=? AND b.sku='premium'
-                        AND o.status IN ('initiating','pending')
-                      ORDER BY o.created_at DESC LIMIT 1""",(uid,)).fetchone()
-            if previous:
-                if previous["status"]=="paid":
-                    return reply({"message":"Premium уже оплачен. Проверь статус подписки."},409)
-                if previous["checkout_url"] and _hosted(previous["checkout_url"]):
-                    return reply({"url":previous["checkout_url"],"reused":True})
-                return reply({"message":"Заказ уже создаётся. Не оплачивай повторно."},409)
             if ns.get("web_premium_active",lambda _:False)(uid):
                 return reply({"message":"Premium уже активен. Продление можно оформить после окончания срока."},409)
+            existing_response,nonce=_previous_checkout(uid,"premium",None,nonce)
+            if existing_response is not None:return existing_response
             order_id=secrets.token_hex(16)
             now=_now()
             try:
@@ -355,6 +380,18 @@ def register_miniapp_checkout(app,ns):
             if not _sales_ready() or sku not in ("contact","premium") or not ns.get("web_"+sku+"_live",lambda:False)():
                 return reply({"message":"Оформление временно недоступно. Проверь статус заказа."},503)
             print("AMVERA_CHECKOUT_CREATE_START",sku,flush=True)
+            mapped=_mapped_ticket_order(ticket,uid)
+            if mapped:
+                from ozon_web_checkout import _verify
+                state=_verify(mapped,db)
+                if state=="expired" or (mapped["status"]=="expired" and state!="paid"):
+                    _release_expired_contact(mapped)
+                    return reply({"message":"Срок прежней платёжной ссылки истёк. Вернись в приложение и открой новую оплату.","status":"expired"},409)
+                if state=="paid":
+                    return reply({"message":"Этот заказ уже оплачен. Не оплачивай повторно.","status":"paid"},409)
+                if state=="pending" and _hosted(mapped["checkout_url"]):
+                    return reply({"url":mapped["checkout_url"]})
+                return reply({"message":"Банк проверяет прежний заказ. Новый платёж не создавался.","retryable":True},503)
             if sku=="contact":
                 result=_new_contact_order(uid,int(ticket["candidate_id"]),email,intent)
             else:
@@ -363,8 +400,15 @@ def register_miniapp_checkout(app,ns):
             print("AMVERA_CHECKOUT_CREATE_RESULT",sku,result.status_code,
                   round(time.monotonic()-start,3),"reused",bool(payload.get("reused")),flush=True)
             if result.status_code!=200 or not _hosted(payload.get("url")):
-                return reply({"message":str(payload.get("message") or "Банк не вернул платёжную ссылку. Проверь статус заказа в Telegram.")},
+                return reply({"message":str(payload.get("message") or "Банк не вернул платёжную ссылку. Проверь статус заказа в Telegram."),
+                              "retryable":bool(payload.get("retryable")),"status":payload.get("status")},
                              result.status_code if result.status_code>=400 else 503)
+            order_id=payload.get("order_id")
+            if not isinstance(order_id,str) or not re.fullmatch(r"[a-f0-9]{32}",order_id):
+                return reply({"message":"Не удалось связать оформление с заказом. Проверь его статус."},503)
+            with db() as c:
+                c.execute("""INSERT INTO billing_checkout_ticket_orders(token,billing_order_id,linked_at)
+                    VALUES(?,?,?) ON CONFLICT(token) DO NOTHING""",(token,order_id,_now()))
             return reply({"url":payload["url"]})
         except Exception as exc:
             print("AMVERA_CHECKOUT_CREATE_ERROR",type(exc).__name__,round(time.monotonic()-start,3),flush=True)
@@ -396,9 +440,28 @@ def register_miniapp_checkout(app,ns):
     if not is_standby() and os.getenv("SOVPALI_TELEGRAM_TRANSPORT")=="polling":
         threading.Thread(target=probe_transport,daemon=True,name="ozon-connectivity-check").start()
 
-    def _ticket_order(ticket,uid):
-        sku=str(ticket["sku"])
+    def _mapped_ticket_order(ticket,uid):
         with db() as c:
+            return c.execute("""SELECT o.* FROM billing_checkout_ticket_orders t
+                 JOIN billing_web_orders o ON o.order_id=t.billing_order_id
+                 JOIN web_purchase_bindings b ON b.billing_order_id=o.order_id
+                 WHERE t.token=? AND b.buyer_user_id=? AND b.sku=?
+                   AND (b.sku='premium' OR b.target_user_id=?)""",
+                 (str(ticket["token"]),uid,str(ticket["sku"]),ticket["candidate_id"])).fetchone()
+
+    def _ticket_order(ticket,uid):
+        exact=_mapped_ticket_order(ticket,uid)
+        if exact:return exact
+        sku=str(ticket["sku"])
+        nonce=("mini-" if sku=="contact" else "mini-premium-")+str(uid)+"-"+str(ticket["intent"])
+        with db() as c:
+            exact=c.execute("""SELECT o.* FROM billing_web_orders o
+                JOIN web_purchase_bindings b ON b.billing_order_id=o.order_id
+                WHERE o.browser_nonce=? AND b.buyer_user_id=? AND b.sku=?
+                  AND (b.sku='premium' OR b.target_user_id=?)""",
+                (nonce,uid,sku,ticket["candidate_id"])).fetchone()
+            if exact and exact["status"] in ("pending","paid","expired"):return exact
+
             if sku=="contact":
                 return c.execute("""SELECT o.* FROM billing_web_orders o
                     JOIN web_purchase_bindings b ON b.billing_order_id=o.order_id
@@ -430,7 +493,7 @@ def register_miniapp_checkout(app,ns):
             if not ticket:
                 return reply({"message":"Этот заказ уже недоступен. Обнови статус."},404)
             order=_ticket_order(ticket,uid)
-            if order:
+            if order and order["status"]!="expired":
                 return reply({"message":"В Ozon уже создан заказ. Изменить email этого заказа нельзя. Используй ту же ссылку оплаты или дождись его завершения.",
                               "has_order":True,
                               "payment_url":order["checkout_url"] if _hosted(order["checkout_url"]) and order["status"]!="paid" else None},409)
@@ -485,7 +548,7 @@ def register_miniapp_checkout(app,ns):
                 "Оплата подтверждена. Premium активирован."
                 if paid and delivered else
                 "Оплата подтверждена. Завершаем выдачу доступа."
-                if paid else "Проверяем подтверждение банка. Не оплачивай повторно.")})
+                if paid else "Срок прежней ссылки оплаты истёк. Можно открыть новое оформление." if checked and checked["status"]=="expired" else "Проверяем подтверждение банка. Не оплачивай повторно.")})
 
     @app.post("/s/app/api/checkout/status")
     def miniapp_checkout_status():
@@ -500,7 +563,7 @@ def register_miniapp_checkout(app,ns):
             return reply({"message":"Неверные данные."},400)
         ticket=_bridge_ticket(body["ticket"],uid=uid)
         if not ticket:
-            return reply({"message":"Ссылка заказа истекла. Обнови приложение."},404)
+            return reply({"message":"Оформление устарело. Новый переход проверит прежние платежи.","status":"ticket_expired"},404)
         sku=str(ticket["sku"])
         if sku not in ("contact","premium"):
             return reply({"message":"Неизвестный продукт."},400)
@@ -513,13 +576,15 @@ def register_miniapp_checkout(app,ns):
             checked=c.execute("SELECT status FROM billing_web_orders WHERE order_id=?",
                               (order["order_id"],)).fetchone()
         paid=bool(checked and checked["status"]=="paid")
-        return reply({"status":"paid" if paid else str(checked["status"] if checked else "pending"),
+        expired=bool(checked and checked["status"]=="expired")
+        if expired:_release_expired_contact(order)
+        return reply({"status":"paid" if paid else "expired" if expired else str(checked["status"] if checked else "pending"),
                       "paid":paid,"delivered":delivery in ("delivered","premium_delivered"),
                       "delivery":delivery if paid else None,"sku":sku,
-                      "has_order":True,
+                      "has_order":not expired,
                       # Exposed only to the signed Telegram owner for manual
                       # paste into Safari when iOS opens the Ozon shopping app.
-                      "payment_url":order["checkout_url"] if not paid and _hosted(order["checkout_url"]) else None})
+                      "payment_url":order["checkout_url"] if not paid and not expired and delivery=="pending" and _hosted(order["checkout_url"]) else None})
 
 
     @app.post("/s/app/api/checkout/redeem")
