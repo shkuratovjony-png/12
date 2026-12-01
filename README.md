@@ -42,3 +42,16 @@ Actual funding records are requested only for symbols with entry events. Partial
 Gaps, partial exits, and late pivots are handled causally. A forced `data_end` exit for an ended feed is a censoring convention, not a discovered strategy exit; its contribution is reported separately. Drawdown is sampled at candle closes and does not bound intrabar drawdown. A positive retrospective result alone is not evidence of stable future returns.
 
 Checkpoints, raw candle/funding caches, immutable signal records, input/code hashes and result files are written under `/tmp/andreev_mtf_v2`. The generated bundle includes the raw inputs and SHA-256 manifest. HTTP progress refreshes every 30 seconds while its page is open. Local files are ephemeral on a free Render service and should be exported after the run.
+
+## Continuous account comparison
+
+After all three monthly jobs finish, download `research_bundle.zip` and run:
+
+```sh
+python run_cached_quarter.py --bundle /absolute/path/to/research_bundle.zip --output /absolute/path/to/quarter_results
+python -m unittest -v test_cached_quarter.py
+```
+
+This verifies the source hashes, merges raw H1 candles using identical timestamp and IEEE754 overlap checks, and regenerates every signal. Cached monthly events are not reused. Conflicting or internally gapped histories are excluded before calculating returns. The continuous September–November portfolio starts once with 1,000 USDT and carries positions across month boundaries; monthly figures use marked equity. The November 22–30 slice also carries existing positions. All these primary comparisons are before funding, because the monthly funding downloads cover only the monthly signal symbols and can miss newly generated continuous signals.
+
+The comparison separately reruns the independent monthly accounts with the same before-funding convention. Ten days of monthly warmup can miss older parent waves; the continuous history reduces this November cold-start effect without eliminating the August left edge. The universe is all returned USDT linear perpetual contracts, including contracts on traditional assets; it is not a crypto-only universe. Universe size, eligible monthly raw histories, and valid merged histories are different counts and must be reported separately. A one-trade profit concentration or a favorable diagnostic variant is not evidence that the primary method is robust.
