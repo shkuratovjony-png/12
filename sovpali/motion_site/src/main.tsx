@@ -16,7 +16,11 @@ function Ready({prefetch}:{prefetch:Promise<CabinetData|undefined>}){
    let data=await current.current;
    if(!data){current.current=api('/s/app/api/cabinet');data=await current.current}
    app.render(<Cabinet initialData={data}/>);
-  }catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }catch(e){
+   // A rejected promise cannot be reused: the next tap must make a new request.
+   current.current=Promise.resolve(undefined);
+   setError((e as Error).message);
+  }finally{setBusy(false)}
  }
  return <div className="on-wrap"><div className="on-glow"/><main className="on-shell" style={{justifyContent:'center',textAlign:'center',alignItems:'center',gap:18}}>
    <div className="on-brand"><span>♡</span>совпали<span>.</span></div>

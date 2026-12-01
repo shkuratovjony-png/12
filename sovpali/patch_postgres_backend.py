@@ -5,7 +5,7 @@ s = p.read_text(encoding='utf-8')
 
 s = s.replace(
     "import asyncio, html, os, sqlite3, threading",
-    "import asyncio, html, os, sqlite3, threading, json\nimport psycopg\nfrom psycopg.rows import dict_row",
+    "import asyncio, html, os, sqlite3, threading, json\nimport psycopg\nfrom psycopg.rows import dict_row\nfrom psycopg_pool import ConnectionPool",
     1,
 )
 
@@ -38,18 +38,27 @@ class DBConn:
         for stmt in [x.strip() for x in script.split(';') if x.strip()]:
             self.raw.execute(stmt)
 
+# Reuse database connections across short independent transactions. The pool
+# is lazy so standby/SQLite and import-only processes never open connections.
+_PG_POOL=None
+_PG_POOL_LOCK=threading.Lock()
+
+def _pg_pool():
+    global _PG_POOL
+    with _PG_POOL_LOCK:
+        if _PG_POOL is None:
+            _PG_POOL=ConnectionPool(conninfo=DATABASE_URL,
+                kwargs={"row_factory":dict_row,"connect_timeout":10},
+                min_size=0,max_size=12,timeout=10,max_idle=120,open=True)
+        return _PG_POOL
+
 @contextmanager
 def db():
     if USE_POSTGRES:
-        c=psycopg.connect(DATABASE_URL,row_factory=dict_row,connect_timeout=10)
-        try:
+        # Pool context commits on success, rolls back on error, and returns
+        # only reusable connections. Do not retain cursors across db() calls.
+        with _pg_pool().connection() as c:
             yield DBConn(c,True)
-            c.commit()
-        except Exception:
-            c.rollback()
-            raise
-        finally:
-            c.close()
     else:
         c=sqlite3.connect(DB_PATH,timeout=30,check_same_thread=False); c.row_factory=sqlite3.Row
         try:

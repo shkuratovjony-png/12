@@ -21,10 +21,22 @@ const products:Record<string,string>={contact:'Запрос на знакомс�
 const money=(x:number)=>new Intl.NumberFormat('ru-RU').format(x)+' ₽';
 const date=(x?:string)=>x?new Date(x).toLocaleDateString('ru-RU'):'';
 export async function api(path:string,body:object={}){
- const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':telegram()?.initData||''},body:JSON.stringify(body),signal:timeoutSignal(12000)});
- const result=await response.json().catch(()=>null);
- if(!response.ok)throw new Error(result?.message||(response.status===401?'Сессия закончилась. Открой приложение заново из бота.':response.status===404?'Эта пара сейчас недоступна. Обнови подбор.':'Не удалось загрузить данные. Попробуй ещё раз.'));
- return result;
+ // Read-only compatibility calculation can take longer on a cold server.
+ // Never automatically retry a mutation, purchase or consent request.
+ const matching=path==='/s/app/api/cabinet'||path==='/s/app/api/pair';
+ const signal=timeoutSignal(matching?45000:12000);
+ try{
+  const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':telegram()?.initData||''},body:JSON.stringify(body),signal});
+  const result=await response.json().catch(()=>null);
+  if(signal.aborted)throw new Error('timeout');
+  if(!response.ok)throw new Error(result?.message||(response.status===401?'Сессия закончилась. Открой приложение заново из бота.':response.status===404?'Эта пара сейчас недоступна. Обнови подбор.':'Не удалось загрузить данные. Попробуй ещё раз.'));
+  if(result===null)throw new Error('Сервер не вернул данные. Попробуй ещё раз.');
+  return result;
+ }catch(e){
+  if(signal.aborted)throw new Error(matching?'Подбор занимает больше времени. Анкета сохранена.':'Сервер не успел ответить. Попробуй ещё раз.');
+  if(e instanceof TypeError)throw new Error('Не удалось связаться с сервером. Проверь интернет и повтори.');
+  throw e;
+ }
 }
 function go(url?:string){if(!url)return;const tg=telegram();if(isMiniApp()&&url.startsWith('https://t.me/'))tg.openTelegramLink(url);else if(isMiniApp()&&(url.startsWith('/billing/')||url.startsWith('/coach/')))tg.openLink(new URL(url,location.origin).href);else window.location.assign(url);}
 function Photo({person,className=''}:{person:Person;className?:string}){const[failed,setFailed]=useState(false);useEffect(()=>setFailed(false),[person.photo]);return <div className={'photo '+className}>{person.photo&&!failed?<img src={person.photo} alt={person.name} decoding="async" onError={()=>setFailed(true)}/>:<div className="photo-placeholder"><UserRound size={42} strokeWidth={1}/><span>{person.name}</span><small>Фото не добавлено</small></div>}</div>}

@@ -20,12 +20,12 @@ with tempfile.TemporaryDirectory() as tmp:
             assert 'id="boot-fallback"' in body and 'id="boot-message"' in body
             assert body.index('id="boot-fallback"')<body.index('bridge.src=sdk')
             assert "https://telegram.org/js/telegram-web-app.js" not in body
-            assert "/s/m/static/assets/telegram-web-app.js?v=amvera-boot-20261201-1" in body
+            assert "/s/m/static/assets/telegram-web-app.js?v=amvera-matching-20261201-1" in body
             assert "setTimeout(sdkFailed,5000)" in body
             assert "onrender.com" not in body
             assert "no-store" in response.headers["Cache-Control"]
         health=client.get("/s/m/health").json
         assert health["telegram_sdk_local"] is True
-        assert health["version"]=="amvera-boot-20261201-1"
+        assert health["version"]=="amvera-matching-20261201-1"
         assert client.get("/s/m/static/assets/telegram-web-app.js").status_code==200
 print("AMVERA_BOOT_SHELL_TEST_OK",flush=True)

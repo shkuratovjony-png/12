@@ -4,10 +4,11 @@ No delivery scheduler, payment processor or matching rule is implemented here.
 import os
 import re
 import secrets
+import time
 from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 import requests
-from flask import abort, request, make_response, Response
+from flask import abort, request, make_response, Response, g
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from pair_miniapp import validate_init_data
 from pair_web import pair_link
@@ -138,6 +139,20 @@ def register_cabinet(app,ns,render):
                 'status':status,'new':new,'token':token}
 
 
+    @app.before_request
+    def matching_timer():
+        if request.path in ('/s/app/api/cabinet','/s/app/api/pair'):
+            g.matching_started=time.monotonic()
+
+    @app.after_request
+    def matching_log(response):
+        started=getattr(g,'matching_started',None)
+        if started is not None:
+            # Aggregate timing only; never log initData, account IDs or profiles.
+            print('[matching-http] route='+request.path+' status='+str(response.status_code)
+                  +' elapsed_ms='+str(round((time.monotonic()-started)*1000)),flush=True)
+        return response
+
     @app.get('/s/app')
     def cabinet_shell():return render({'cabinet_auth_path':'/s/app/api/cabinet'})
 
@@ -150,13 +165,17 @@ def register_cabinet(app,ns,render):
             # Three user-selected candidates, after viewer-only skips, with all
             # original eligibility, busy-pair and one-way direction checks.
             excluded=skipped_ids(uid)
+            t=time.monotonic()
             for _,p in manual_top3(uid):
                 row=compact(uid,int(p['user_id']),True)
                 if row:suggestions.append(row)
+            print('[matching-stage] shortlist_ms='+str(round((time.monotonic()-t)*1000)),flush=True)
+            t=time.monotonic()
             for cid in history_ids(ns,uid):
                 row=compact(uid,cid)
                 if row and (cid not in excluded or row['status'] not in ('ready',)):
                     history.append(row)
+            print('[matching-stage] history_ms='+str(round((time.monotonic()-t)*1000)),flush=True)
         from web_product_access import premium_expires
         expiry=premium_expires(ns['db'],uid)
         purchases=ns['many']('''SELECT b.sku,o.amount_kopecks,o.status,o.created_at

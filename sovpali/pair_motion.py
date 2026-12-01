@@ -20,7 +20,7 @@ from pair_web import _load as load_pair_token
 
 
 MOTION_DIST = Path(__file__).with_name("motion_site") / "dist"
-VERSION = "amvera-boot-20261201-1"
+VERSION = "amvera-matching-20261201-1"
 
 
 def _value(row, field, default=""):
