@@ -19,7 +19,10 @@ def attach(app,ns):
         u=ns["one"]("SELECT * FROM users WHERE tg_id=?",(tid,))
         if not u or int(u["is_banned"] or 0):abort(403)
         return u
+    schema_ready=False
     def schema():
+        nonlocal schema_ready
+        if schema_ready:return
         with ns["db"]() as conn:
             conn.executescript("""
             CREATE TABLE IF NOT EXISTS onboarding_drafts (
@@ -31,6 +34,9 @@ def attach(app,ns):
                 lifestyle TEXT, relationship_style TEXT,
                 family_plan TEXT, completed_at TEXT);
             """)
+        schema_ready=True
+    # Initialize once at attachment rather than issuing DDL on every first load.
+    schema()
     def respond(obj,code=200):return obj,code
     @app.post("/s/app/api/onboarding")
     def onboarding_data():

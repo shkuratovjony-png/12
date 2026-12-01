@@ -13,14 +13,50 @@ import html
 import json
 import os
 import re
+import gzip
+import time
+from functools import lru_cache
 
 import requests
-from flask import Response, abort, make_response, send_from_directory, request, redirect
+from flask import Response, abort, make_response, send_from_directory, request, redirect, g
 from pair_web import _load as load_pair_token
 
 
 MOTION_DIST = Path(__file__).with_name("motion_site") / "dist"
-VERSION = "amvera-matching-20261201-1"
+VERSION = "amvera-fastboot-20261201-1"
+
+# Only these build artifacts are public and versioned. Never cache or
+# compress private API responses, user photos, or payment pages here.
+_PUBLIC_ASSETS={"assets/motion.js":"application/javascript",
+                "assets/motion.css":"text/css",
+                "assets/telegram-web-app.js":"application/javascript"}
+
+@lru_cache(maxsize=12)
+def _asset_bytes(path,mtime_ns):
+    raw=Path(path).read_bytes()
+    return raw,gzip.compress(raw,compresslevel=5,mtime=0)
+
+def _public_asset(path,mimetype):
+    if not path.is_file():abort(404)
+    raw,packed=_asset_bytes(str(path),path.stat().st_mtime_ns)
+    compressed=request.accept_encodings["gzip"]>0
+    response=Response(packed if compressed else raw,mimetype=mimetype)
+    if compressed:response.headers["Content-Encoding"]="gzip"
+    response.vary.add("Accept-Encoding")
+    response.headers["Cache-Control"]=("public, max-age=31536000, immutable"
+        if request.args.get("v")==VERSION else "no-store, max-age=0")
+    response.headers["X-Content-Type-Options"]="nosniff"
+    return response
+
+def _shell_response(markup):
+    raw=markup.encode("utf-8")
+    use_gzip=request.accept_encodings["gzip"]>0
+    response=Response(gzip.compress(raw,compresslevel=5,mtime=0) if use_gzip else raw,
+                      mimetype="text/html")
+    if use_gzip:response.headers["Content-Encoding"]="gzip"
+    response.vary.add("Accept-Encoding")
+    return _response_headers(response)
+
 
 
 def _value(row, field, default=""):
@@ -196,6 +232,21 @@ def _response_headers(resp):
 
 
 def register_pair_motion(app,ns):
+    @app.before_request
+    def first_load_timer():
+        if request.path=="/s/app" or request.path.startswith("/s/mini/") or request.path=="/s/app/api/onboarding":
+            g.sovpali_start_time=time.monotonic()
+
+    @app.after_request
+    def first_load_timing(response):
+        started=getattr(g,"sovpali_start_time",None)
+        if started is not None:
+            elapsed=round((time.monotonic()-started)*1000)
+            route="/s/mini/:token" if request.path.startswith("/s/mini/") else request.path
+            print("[first-load] route="+route+" status="+str(response.status_code)+" elapsed_ms="+str(elapsed),flush=True)
+            response.headers["Server-Timing"]="app;dur="+str(elapsed)
+        return response
+
     @app.get("/s/m/health")
     def motion_health():
         return {"status":"ok" if (MOTION_DIST/"assets/motion.js").is_file() else "missing-build",
@@ -205,6 +256,8 @@ def register_pair_motion(app,ns):
     @app.get("/s/m/static/<path:filename>")
     def motion_static(filename):
         if not filename.startswith("assets/"): abort(404)
+        if filename in _PUBLIC_ASSETS:
+            return _public_asset(MOTION_DIST/filename,_PUBLIC_ASSETS[filename])
         res=send_from_directory(str(MOTION_DIST),filename)
         res.headers["Cache-Control"]="no-store, max-age=0"
         return res
@@ -218,14 +271,21 @@ def register_pair_motion(app,ns):
         # A visible, server-rendered shell must not depend on the Telegram CDN,
         # CSS, or the JavaScript bundle. Production ships the official SDK as
         # a same-origin static file; development builds may use its public URL.
-        sdk_url = ("/s/m/static/assets/telegram-web-app.js?v="+VERSION
-                   if (MOTION_DIST/"assets/telegram-web-app.js").is_file()
-                   else "https://telegram.org/js/telegram-web-app.js")
+        sdk_path=MOTION_DIST/"assets/telegram-web-app.js"
+        sdk_inline=""
+        if sdk_path.is_file():
+            sdk_inline=_asset_bytes(str(sdk_path),sdk_path.stat().st_mtime_ns)[0].decode("utf-8")
+            # Trusted vendored SDK only; prevent an HTML script closing delimiter.
+            sdk_inline=re.sub(r"</script",lambda m:"<\\/"+m.group(0)[2:],sdk_inline,flags=re.I)
+        sdk_url="https://telegram.org/js/telegram-web-app.js" if not sdk_inline else ""
+        sdk_tag=('<script id="telegram-sdk-inline">'+sdk_inline+'</script>') if sdk_inline else ""
         markup=(
             '<!doctype html><html lang="ru"><head>'
             '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
             '<meta name="theme-color" content="#fff8fb"><meta name="robots" content="noindex,nofollow">'
             '<title>Ваша пара · Совпали</title>'
+            '<link rel="modulepreload" href="/s/m/static/assets/motion.js?v='+VERSION+'">'
+            '<link rel="preload" as="style" href="/s/m/static/assets/motion.css?v='+VERSION+'">'
             '<style>html,body{margin:0;min-height:100%;background:#fff8fb}'
             '#boot-fallback{box-sizing:border-box;min-height:100vh;display:flex;flex-direction:column;'
             'justify-content:center;align-items:center;text-align:center;padding:32px;color:#422f3a;'
@@ -238,6 +298,7 @@ def register_pair_motion(app,ns):
             '<button id="boot-retry" type="button" style="display:none" onclick="location.reload()">Попробовать снова</button>'
             '<noscript>Для открытия приложения необходимо включить JavaScript.</noscript>'
             '</section></div>'
+            +sdk_tag+
             '<script>window.__SOVPALI_PAIR__='+packed+';'
             '(function(){'
             'var sdk='+json.dumps(sdk_url)+',version='+json.dumps(VERSION)+';'
@@ -253,18 +314,19 @@ def register_pair_motion(app,ns):
             'document.body.appendChild(app);'
             'setTimeout(function(){fail("Приложение не запустилось. Попробуй снова.");},10000);}'
             'function sdkFailed(){if(needsTelegram){fail("Не удалось загрузить Telegram. Попробуй снова.");}else launch();}'
+            'function sdkReady(){var tg=window.Telegram&&window.Telegram.WebApp;'
+            'if(needsTelegram&&!tg){sdkFailed();return;}'
+            'try{if(tg&&typeof tg.ready==="function")tg.ready();}catch(e){}'
+            'launch();}'
+            'if(!sdk){sdkReady();return;}'
             'var timer=setTimeout(sdkFailed,5000);'
             'var bridge=document.createElement("script");bridge.src=sdk;'
-            'bridge.onload=function(){clearTimeout(timer);'
-            'var tg=window.Telegram&&window.Telegram.WebApp;'
-            'if(needsTelegram&&!tg){sdkFailed();return;}'
-            'try{if(tg&&tg.initData&&typeof tg.ready==="function")tg.ready();}catch(e){}'
-            'launch();};'
+            'bridge.onload=function(){clearTimeout(timer);sdkReady();};'
             'bridge.onerror=function(){clearTimeout(timer);sdkFailed();};'
             'document.head.appendChild(bridge);'
             '})();</script></body></html>'
         )
-        return _response_headers(make_response(markup))
+        return _shell_response(markup)
 
     @app.get("/s/mini/<token>")
     def miniapp_shell(token):

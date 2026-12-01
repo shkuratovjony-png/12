@@ -21,13 +21,14 @@ const lifestyle=['Активный','Домашний','Баланс'];
 const style=['Обсуждаю сразу','Нужно время','Спокойный диалог'];
 const family=['Хочу семью и детей','Семья без детей','Пока не решил'];
 function options(values:string[],selected:string,onSelect:(s:string)=>void){return <div className="on-choices">{values.map(x=><button type="button" className={'on-choice '+(selected===x?'active':'')} key={x} onClick={()=>onSelect(x)}><span>{x}</span>{selected===x?<Check size={18}/>:<span className="on-choice-circle"/>}</button>)}</div>}
-export default function Onboarding({onComplete}:{onComplete:()=>Promise<void>|void}){
- const [step,setStep]=useState(0),[form,setForm]=useState<Answers>({}),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
+type EntryState={completed?:boolean;draft?:Answers;telegram_name?:string};
+export default function Onboarding({onComplete,initial}:{onComplete:()=>Promise<void>|void;initial?:EntryState}){
+ const [step,setStep]=useState(0),[form,setForm]=useState<Answers>(initial?{...initial.draft,name:initial.draft?.name||initial.telegram_name||''}:{}),[loading,setLoading]=useState(!initial),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const set=(k:string,v:string)=>setForm(f=>({...f,[k]:v}));
  const setBirthPart=(index:number,value:string)=>{setForm(f=>{const parts=(f.birth_date||'').split('.');while(parts.length<3)parts.push('');parts[index]=value;return {...f,birth_date:parts.join('.')};});setError('');};
  const today=new Date();
  const maxBirthDate=[today.getFullYear()-18,String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
- useEffect(()=>{api('/s/app/api/onboarding').then(d=>{if(d.completed){onComplete();return}setForm({...d.draft,name:d.draft?.name||d.telegram_name||''});}).catch(e=>setError(e.message)).finally(()=>setLoading(false))},[]);
+ useEffect(()=>{if(initial)return;api('/s/app/api/onboarding').then(d=>{if(d.completed){onComplete();return}setForm({...d.draft,name:d.draft?.name||d.telegram_name||''});}).catch(e=>setError(e.message)).finally(()=>setLoading(false))},[]);
  const valid=()=>{const v=form[questions[step].key];
   if(step===0)return Boolean(form.name?.trim()&&v);
   if(step===1){let m=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(v||'');if(!m)return false;let d=new Date(Number(m[3]),Number(m[2])-1,Number(m[1]));let years=today.getFullYear()-d.getFullYear()-(today.getMonth()<d.getMonth()||(today.getMonth()===d.getMonth()&&today.getDate()<d.getDate())?1:0);return d.getFullYear()===Number(m[3])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[1])&&years>=18&&years<=100}

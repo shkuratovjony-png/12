@@ -43,6 +43,20 @@ async function boot(){
   if(initial.miniapp_auth_path){
    try{const r=await fetch(initial.miniapp_auth_path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init_data:telegram().initData}),signal:timeoutSignal(12000)});const result=await r.json().catch(()=>null);if(!r.ok)throw new Error(result?.message||'Эта пара сейчас недоступна. Открой свою подборку в боте.');pair=result}catch(e){app.render(<Notice message={(e as Error).message} retry/>);return}
   }
+  // Normal entry only checks onboarding state first. Matching, history and
+  // billing queries must not block opening the application or registration.
+  const startParam=String(telegram()?.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||'');
+  if(initial.cabinet_auth_path&&!pair&&!/^payment_[a-f0-9]{32}$/.test(startParam)){
+   try{
+    const status=await api('/s/app/api/onboarding');
+    if(!status.completed){
+     app.render(<Onboarding initial={status} onComplete={()=>{const prefetch=api('/s/app/api/cabinet').catch(()=>undefined);app.render(<Ready prefetch={prefetch}/>);}}/>);
+    }else{
+     app.render(<Cabinet/>);
+    }
+    return;
+   }catch(e){app.render(<Notice message={(e as Error).message} retry/>);return}
+  }
   try{data=await api('/s/app/api/cabinet')}catch(e){error=(e as Error).message;if(!pair){app.render(<Notice message={error} retry/>);return}}
  }else if(pair?.demo)data=demoCabinet(pair);
  if(data&&!data.profile&&!pair){app.render(<Onboarding onComplete={()=>{const prefetch=api('/s/app/api/cabinet').catch(()=>undefined);app.render(<Ready prefetch={prefetch}/>);}}/>);return;}
