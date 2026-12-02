@@ -155,5 +155,5 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200); self.send_header('Content-Type','application/json'); self.end_headers(); self.wfile.write(payload)
 
 if __name__=='__main__':
-    from veles_hype_validation import run
+    from november_market_replay import run
     run()
