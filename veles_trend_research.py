@@ -53,10 +53,9 @@ def public_market(endpoint, symbol, **params):
             raise RuntimeError(f'{endpoint}: {data["retCode"]} {data["retMsg"]}')
         time.sleep(2 ** attempt)
 
-def fetch(symbol):
+def fetch(symbol, warm=WARM, start_time=BOUNDS[0], end=BOUNDS[-1]):
     bars = []
-    end = BOUNDS[-1]
-    for start in range(WARM, end, 1000 * MIN):
+    for start in range(warm, end, 1000 * MIN):
         page_end = min(start + 1000 * MIN, end)
         payload = public_market('kline', symbol, interval=1, start=start, end=page_end - 1, limit=1000)
         page = sorted((int(row[0]), *map(float, row[1:5])) for row in payload['list'])
@@ -67,17 +66,17 @@ def fetch(symbol):
                 raise ValueError(f'{symbol}: invalid candle at {start}')
         bars.extend(page)
         if len(bars) % 20000 == 0 or page_end == end:
-            progress(symbol, candles=len(bars), expected=(end-WARM)//MIN)
-            log('VELES_V2_FETCH', {'symbol': symbol, 'candles': len(bars), 'expected': (end-WARM)//MIN})
+            progress(symbol, candles=len(bars), expected=(end-warm)//MIN)
+            log('VELES_V2_FETCH', {'symbol': symbol, 'candles': len(bars), 'expected': (end-warm)//MIN})
         time.sleep(.28)
     rates = {}
     cursor = end - 1
-    while cursor >= BOUNDS[0]:
-        rows = public_market('funding/history', symbol, startTime=BOUNDS[0], endTime=cursor, limit=200)['list']
+    while cursor >= start_time:
+        rows = public_market('funding/history', symbol, startTime=start_time, endTime=cursor, limit=200)['list']
         for row in rows:
             t = int(row['fundingRateTimestamp'])
             rate = float(row['fundingRate'])
-            if not (row['symbol'] == symbol and BOUNDS[0] <= t <= cursor and t % MIN == 0 and math.isfinite(rate)):
+            if not (row['symbol'] == symbol and start_time <= t <= cursor and t % MIN == 0 and math.isfinite(rate)):
                 raise ValueError(f'{symbol}: invalid funding record')
             if t in rates and rates[t] != rate:
                 raise ValueError(f'{symbol}: conflicting funding')
@@ -158,7 +157,7 @@ class Trade:
     cash_before: float
     risk: float
 
-def pullback_replay(bars, rates, entries, cost_multiplier=1, side_filter=0):
+def pullback_replay(bars, rates, entries, cost_multiplier=1, side_filter=0, months=MONTHS, bounds=BOUNDS):
     fee, slip = FEE*cost_multiplier, SLIP*cost_multiplier
     cash = peak = 1000.
     position = None
@@ -171,7 +170,7 @@ def pullback_replay(bars, rates, entries, cost_multiplier=1, side_filter=0):
     month_index = 0
     closed_at_month_start = 0
     for t,o,h,l,c in bars:
-        if t < BOUNDS[0]:
+        if t < bounds[0]:
             continue
         if position and t in rates:
             payment = -position.side * position.qty * o * rates[t]
@@ -202,7 +201,7 @@ def pullback_replay(bars, rates, entries, cost_multiplier=1, side_filter=0):
                 raw_exit, reason = position.stop, 'stop'
             elif (side == 1 and h>position.target) or (side == -1 and l<position.target):
                 raw_exit, reason = position.target, 'target'
-            elif t+MIN == BOUNDS[-1]:
+            elif t+MIN == bounds[-1]:
                 raw_exit, reason = c, 'sample_end'
             if reason:
                 fill = raw_exit*(1-side*slip)
@@ -216,8 +215,8 @@ def pullback_replay(bars, rates, entries, cost_multiplier=1, side_filter=0):
         max_dd = max(max_dd,1-equity/peak)
         month_peak = max(month_peak,equity)
         month_dd = max(month_dd,1-equity/month_peak)
-        if t+MIN == BOUNDS[month_index+1]:
-            monthly[MONTHS[month_index]] = {
+        if t+MIN == bounds[month_index+1]:
+            monthly[months[month_index]] = {
                 'return_pct': 100*(equity/month_start-1), 'start': month_start, 'end': equity,
                 'dd_pct': 100*month_dd, 'closed':len(trades)-closed_at_month_start,
                 'carried_position':position is not None
@@ -226,7 +225,7 @@ def pullback_replay(bars, rates, entries, cost_multiplier=1, side_filter=0):
             month_start = month_peak = equity
             month_dd = 0.
             closed_at_month_start = len(trades)
-    assert position is None and month_index == 3
+    assert position is None and month_index == len(months)
     assert math.isclose(sum(row[0] for row in trades),cash-1000,abs_tol=1e-8)
     return {
         'return_pct':100*(cash/1000-1), 'end':cash, 'dd_pct':100*max_dd, 'closed':len(trades),
@@ -294,6 +293,6 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
-def serve():
-    threading.Thread(target=calculate,daemon=True).start()
+def serve(target=calculate):
+    threading.Thread(target=target,daemon=True).start()
     HTTPServer(('0.0.0.0',int(os.getenv('PORT','10000'))),Handler).serve_forever()

@@ -1,0 +1,708 @@
+{
+  "commit": "e77a030a4a5fce52f4db1f5097cb651c23e64a89",
+  "period": "2026-09-01/2026-12-01 UTC",
+  "results": [
+    {
+      "symbol": "HYPEUSDT",
+      "candles": 148320,
+      "test_candles": 131040,
+      "data_sha256": "83914d593a3dccf14e8391369cafb30bd1196c3a7c4951cafb7c4d522f01cd52",
+      "funding_records": 273,
+      "baseline_independent_months": {
+        "2026-09": {
+          "rsi_grid": {
+            "end": 1002.8721,
+            "ret_pct": 0.2872,
+            "dd_pct": 0.3765,
+            "trades": 5,
+            "wins": 5,
+            "stops": 0,
+            "fees": 0.2839,
+            "funding": 0.0014,
+            "forced_end": false
+          },
+          "rsi_capped": {
+            "end": 996.4888,
+            "ret_pct": -0.3511,
+            "dd_pct": 1.147,
+            "trades": 4,
+            "wins": 3,
+            "stops": 1,
+            "fees": 0.937,
+            "funding": 0.0374,
+            "forced_end": false
+          },
+          "rsi_capped_filter": {
+            "end": 1000,
+            "ret_pct": 0,
+            "dd_pct": 0,
+            "trades": 0,
+            "wins": 0,
+            "stops": 0,
+            "fees": 0,
+            "funding": 0,
+            "forced_end": false
+          }
+        },
+        "2026-10": {
+          "rsi_grid": {
+            "end": 1004.6168,
+            "ret_pct": 0.4617,
+            "dd_pct": 0.3209,
+            "trades": 7,
+            "wins": 7,
+            "stops": 0,
+            "fees": 0.416,
+            "funding": 0.0022,
+            "forced_end": false
+          },
+          "rsi_capped": {
+            "end": 991.9719,
+            "ret_pct": -0.8028,
+            "dd_pct": 2.3857,
+            "trades": 8,
+            "wins": 6,
+            "stops": 2,
+            "fees": 1.8532,
+            "funding": 0.0093,
+            "forced_end": false
+          },
+          "rsi_capped_filter": {
+            "end": 1000,
+            "ret_pct": 0,
+            "dd_pct": 0,
+            "trades": 0,
+            "wins": 0,
+            "stops": 0,
+            "fees": 0,
+            "funding": 0,
+            "forced_end": false
+          }
+        },
+        "2026-11": {
+          "rsi_grid": {
+            "end": 1012.9033,
+            "ret_pct": 1.2903,
+            "dd_pct": 1.1405,
+            "trades": 13,
+            "wins": 13,
+            "stops": 0,
+            "fees": 1.0884,
+            "funding": -0.0796,
+            "forced_end": false
+          },
+          "rsi_capped": {
+            "end": 986.63,
+            "ret_pct": -1.337,
+            "dd_pct": 3.3114,
+            "trades": 16,
+            "wins": 12,
+            "stops": 4,
+            "fees": 3.9807,
+            "funding": -0.1891,
+            "forced_end": false
+          },
+          "rsi_capped_filter": {
+            "end": 1000,
+            "ret_pct": 0,
+            "dd_pct": 0,
+            "trades": 0,
+            "wins": 0,
+            "stops": 0,
+            "fees": 0,
+            "funding": 0,
+            "forced_end": false
+          }
+        }
+      },
+      "trend_both": {
+        "return_pct": 6.454788057684513,
+        "end": 1064.547880576845,
+        "dd_pct": 5.77477683324269,
+        "closed": 29,
+        "wins": 14,
+        "stops": 13,
+        "long_pnl": 27.08594209472767,
+        "short_pnl": 37.461938482117375,
+        "long_trades": 13,
+        "short_trades": 16,
+        "fees": 17.363986236840855,
+        "funding": -0.09871591698691382,
+        "monthly": {
+          "2026-09": {
+            "return_pct": 2.4109960107351114,
+            "start": 1000,
+            "end": 1024.109960107351,
+            "dd_pct": 2.819596551358805,
+            "closed": 8,
+            "carried_position": false
+          },
+          "2026-10": {
+            "return_pct": -1.3134379401183116,
+            "start": 1024.109960107351,
+            "end": 1010.6589113427706,
+            "dd_pct": 5.77477683324269,
+            "closed": 11,
+            "carried_position": true
+          },
+          "2026-11": {
+            "return_pct": 5.332062937284854,
+            "start": 1010.6589113427706,
+            "end": 1064.547880576845,
+            "dd_pct": 3.088293296756539,
+            "closed": 10,
+            "carried_position": false
+          }
+        }
+      },
+      "trend_long_diagnostic": {
+        "return_pct": 2.632681172921947,
+        "end": 1026.3268117292196,
+        "dd_pct": 2.7010875662846767,
+        "closed": 13,
+        "wins": 6,
+        "stops": 6,
+        "long_pnl": 26.32681172921957,
+        "short_pnl": 0,
+        "long_trades": 13,
+        "short_trades": 0,
+        "fees": 7.392862819500778,
+        "funding": -0.606478372592659,
+        "monthly": {
+          "2026-09": {
+            "return_pct": 0.8516447330171539,
+            "start": 1000,
+            "end": 1008.5164473301716,
+            "dd_pct": 2.7010875662846767,
+            "closed": 6,
+            "carried_position": false
+          },
+          "2026-10": {
+            "return_pct": 1.5845619435495895,
+            "start": 1008.5164473301716,
+            "end": 1024.4970151490038,
+            "dd_pct": 2.540711873745105,
+            "closed": 4,
+            "carried_position": true
+          },
+          "2026-11": {
+            "return_pct": 0.1786043837277207,
+            "start": 1024.4970151490038,
+            "end": 1026.3268117292196,
+            "dd_pct": 1.8268093365878202,
+            "closed": 3,
+            "carried_position": false
+          }
+        }
+      },
+      "trend_both_double_cost": {
+        "return_pct": 1.9097507126101032,
+        "end": 1019.0975071261009,
+        "dd_pct": 6.633822166842329,
+        "closed": 31,
+        "wins": 14,
+        "stops": 15,
+        "long_pnl": 6.772616837760552,
+        "short_pnl": 12.324890288340384,
+        "long_trades": 14,
+        "short_trades": 17,
+        "fees": 33.839846228163154,
+        "funding": -0.0919756519371885,
+        "monthly": {
+          "2026-09": {
+            "return_pct": 0.6340887197726852,
+            "start": 1000,
+            "end": 1006.3408871977268,
+            "dd_pct": 3.7302076409620133,
+            "closed": 9,
+            "carried_position": false
+          },
+          "2026-10": {
+            "return_pct": -2.962185398365891,
+            "start": 1006.3408871977268,
+            "end": 976.53120437937,
+            "dd_pct": 6.633822166842329,
+            "closed": 12,
+            "carried_position": true
+          },
+          "2026-11": {
+            "return_pct": 4.358929090625807,
+            "start": 976.53120437937,
+            "end": 1019.0975071261009,
+            "dd_pct": 2.94244371234893,
+            "closed": 10,
+            "carried_position": false
+          }
+        }
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "candles": 148320,
+      "test_candles": 131040,
+      "data_sha256": "8e125412a5ce8f35e4a079b5451be3b3b9d12c5cd9e501ba1d06c66c64a15395",
+      "funding_records": 273,
+      "baseline_independent_months": {
+        "2026-09": {
+          "rsi_grid": {
+            "end": 1001.6243,
+            "ret_pct": 0.1624,
+            "dd_pct": 0.1061,
+            "trades": 5,
+            "wins": 5,
+            "stops": 0,
+            "fees": 0.1854,
+            "funding": -0.0148,
+            "forced_end": false
+          },
+          "rsi_capped": {
+            "end": 1008.8,
+            "ret_pct": 0.88,
+            "dd_pct": 0.5303,
+            "trades": 5,
+            "wins": 5,
+            "stops": 0,
+            "fees": 0.9996,
+            "funding": -0.1173,
+            "forced_end": false
+          },
+          "rsi_capped_filter": {
+            "end": 1001.4363,
+            "ret_pct": 0.1436,
+            "dd_pct": 0.3215,
+            "trades": 1,
+            "wins": 1,
+            "stops": 0,
+            "fees": 0.1753,
+            "funding": -0.0043,
+            "forced_end": false
+          }
+        },
+        "2026-10": {
+          "rsi_grid": {
+            "end": 1003.231,
+            "ret_pct": 0.3231,
+            "dd_pct": 0.2521,
+            "trades": 5,
+            "wins": 5,
+            "stops": 0,
+            "fees": 0.3199,
+            "funding": -0.0979,
+            "forced_end": false
+          },
+          "rsi_capped": {
+            "end": 986.5291,
+            "ret_pct": -1.3471,
+            "dd_pct": 1.5419,
+            "trades": 6,
+            "wins": 4,
+            "stops": 2,
+            "fees": 1.3872,
+            "funding": -0.406,
+            "forced_end": false
+          },
+          "rsi_capped_filter": {
+            "end": 1000,
+            "ret_pct": 0,
+            "dd_pct": 0,
+            "trades": 0,
+            "wins": 0,
+            "stops": 0,
+            "fees": 0,
+            "funding": 0,
+            "forced_end": false
+          }
+        },
+        "2026-11": {
+          "rsi_grid": {
+            "end": 916.5531,
+            "ret_pct": -8.3447,
+            "dd_pct": 10.755,
+            "trades": 6,
+            "wins": 5,
+            "stops": 1,
+            "fees": 1.2497,
+            "funding": -0.5988,
+            "forced_end": false
+          },
+          "rsi_capped": {
+            "end": 973.1162,
+            "ret_pct": -2.6884,
+            "dd_pct": 4.0102,
+            "trades": 11,
+            "wins": 7,
+            "stops": 4,
+            "fees": 2.4673,
+            "funding": -0.2452,
+            "forced_end": false
+          },
+          "rsi_capped_filter": {
+            "end": 1000,
+            "ret_pct": 0,
+            "dd_pct": 0,
+            "trades": 0,
+            "wins": 0,
+            "stops": 0,
+            "fees": 0,
+            "funding": 0,
+            "forced_end": false
+          }
+        }
+      },
+      "trend_both": {
+        "return_pct": -2.1043288684444605,
+        "end": 978.9567113155554,
+        "dd_pct": 9.178776727461791,
+        "closed": 34,
+        "wins": 13,
+        "stops": 18,
+        "long_pnl": -17.51500828852329,
+        "short_pnl": -3.5282803959213425,
+        "long_trades": 8,
+        "short_trades": 26,
+        "fees": 32.76553073912485,
+        "funding": 0.624856841191147,
+        "monthly": {
+          "2026-09": {
+            "return_pct": -4.314004417396788,
+            "start": 1000,
+            "end": 956.8599558260321,
+            "dd_pct": 5.056588516716953,
+            "closed": 10,
+            "carried_position": false
+          },
+          "2026-10": {
+            "return_pct": -2.4226045575814648,
+            "start": 956.8599558260321,
+            "end": 933.6790229265187,
+            "dd_pct": 5.933994349982807,
+            "closed": 11,
+            "carried_position": false
+          },
+          "2026-11": {
+            "return_pct": 4.8493847754144115,
+            "start": 933.6790229265187,
+            "end": 978.9567113155554,
+            "dd_pct": 3.1936455077856474,
+            "closed": 13,
+            "carried_position": false
+          }
+        }
+      },
+      "trend_long_diagnostic": {
+        "return_pct": -1.7650941007213095,
+        "end": 982.3490589927869,
+        "dd_pct": 2.9161951614399495,
+        "closed": 8,
+        "wins": 3,
+        "stops": 4,
+        "long_pnl": -17.650941007213078,
+        "short_pnl": 0,
+        "long_trades": 8,
+        "short_trades": 0,
+        "fees": 8.423736439860562,
+        "funding": -0.14452153426953707,
+        "monthly": {
+          "2026-09": {
+            "return_pct": -1.9797904320801085,
+            "start": 1000,
+            "end": 980.2020956791989,
+            "dd_pct": 2.7404895144691466,
+            "closed": 6,
+            "carried_position": false
+          },
+          "2026-10": {
+            "return_pct": 0.219032720196366,
+            "start": 980.2020956791989,
+            "end": 982.3490589927869,
+            "dd_pct": 1.4491453020125111,
+            "closed": 2,
+            "carried_position": false
+          },
+          "2026-11": {
+            "return_pct": 0,
+            "start": 982.3490589927869,
+            "end": 982.3490589927869,
+            "dd_pct": 0,
+            "closed": 0,
+            "carried_position": false
+          }
+        }
+      },
+      "trend_both_double_cost": {
+        "return_pct": -6.98642791086227,
+        "end": 930.1357208913773,
+        "dd_pct": 10.716853134065918,
+        "closed": 33,
+        "wins": 12,
+        "stops": 18,
+        "long_pnl": -18.90687018910262,
+        "short_pnl": -50.95740891952005,
+        "long_trades": 7,
+        "short_trades": 26,
+        "fees": 58.80936592295405,
+        "funding": 0.3769244867299561,
+        "monthly": {
+          "2026-09": {
+            "return_pct": -4.429150875720178,
+            "start": 1000,
+            "end": 955.7084912427982,
+            "dd_pct": 5.093993247682804,
+            "closed": 9,
+            "carried_position": false
+          },
+          "2026-10": {
+            "return_pct": -3.849828903906749,
+            "start": 955.7084912427982,
+            "end": 918.9153495098419,
+            "dd_pct": 6.541245261100769,
+            "closed": 11,
+            "carried_position": false
+          },
+          "2026-11": {
+            "return_pct": 1.2210451580246806,
+            "start": 918.9153495098419,
+            "end": 930.1357208913773,
+            "dd_pct": 3.051766796396471,
+            "closed": 13,
+            "carried_position": false
+          }
+        }
+      }
+    },
+    {
+      "symbol": "HUSDT",
+      "candles": 148320,
+      "test_candles": 131040,
+      "data_sha256": "e55db3869d7e41a8bcdaac456d346db5b550847aae9a4daf6721763afb94f10c",
+      "funding_records": 546,
+      "baseline_independent_months": {
+        "2026-09": {
+          "rsi_grid": {
+            "end": 1008.0237,
+            "ret_pct": 0.8024,
+            "dd_pct": 0.397,
+            "trades": 8,
+            "wins": 8,
+            "stops": 0,
+            "fees": 0.6555,
+            "funding": -0.0193,
+            "forced_end": false
+          },
+          "rsi_capped": {
+            "end": 994.3266,
+            "ret_pct": -0.5673,
+            "dd_pct": 1.4457,
+            "trades": 8,
+            "wins": 6,
+            "stops": 2,
+            "fees": 1.9817,
+            "funding": -0.0864,
+            "forced_end": false
+          },
+          "rsi_capped_filter": {
+            "end": 1000,
+            "ret_pct": 0,
+            "dd_pct": 0,
+            "trades": 0,
+            "wins": 0,
+            "stops": 0,
+            "fees": 0,
+            "funding": 0,
+            "forced_end": false
+          }
+        },
+        "2026-10": {
+          "rsi_grid": {
+            "end": 1009.1624,
+            "ret_pct": 0.9162,
+            "dd_pct": 2.7747,
+            "trades": 8,
+            "wins": 8,
+            "stops": 0,
+            "fees": 0.8115,
+            "funding": -0.0447,
+            "forced_end": false
+          },
+          "rsi_capped": {
+            "end": 980.2424,
+            "ret_pct": -1.9758,
+            "dd_pct": 3.3121,
+            "trades": 9,
+            "wins": 6,
+            "stops": 3,
+            "fees": 2.0008,
+            "funding": -0.0938,
+            "forced_end": false
+          },
+          "rsi_capped_filter": {
+            "end": 1000,
+            "ret_pct": 0,
+            "dd_pct": 0,
+            "trades": 0,
+            "wins": 0,
+            "stops": 0,
+            "fees": 0,
+            "funding": 0,
+            "forced_end": false
+          }
+        },
+        "2026-11": {
+          "rsi_grid": {
+            "end": 932.7792,
+            "ret_pct": -6.7221,
+            "dd_pct": 13.6561,
+            "trades": 16,
+            "wins": 15,
+            "stops": 1,
+            "fees": 2.6012,
+            "funding": -0.1488,
+            "forced_end": false
+          },
+          "rsi_capped": {
+            "end": 961.6294,
+            "ret_pct": -3.8371,
+            "dd_pct": 3.9116,
+            "trades": 17,
+            "wins": 11,
+            "stops": 6,
+            "fees": 3.9176,
+            "funding": -0.0383,
+            "forced_end": false
+          },
+          "rsi_capped_filter": {
+            "end": 1000,
+            "ret_pct": 0,
+            "dd_pct": 0,
+            "trades": 0,
+            "wins": 0,
+            "stops": 0,
+            "fees": 0,
+            "funding": 0,
+            "forced_end": false
+          }
+        }
+      },
+      "trend_both": {
+        "return_pct": -4.478687897027555,
+        "end": 955.2131210297244,
+        "dd_pct": 10.206713517914812,
+        "closed": 39,
+        "wins": 13,
+        "stops": 26,
+        "long_pnl": -58.093650806466485,
+        "short_pnl": 13.306771836190933,
+        "long_trades": 11,
+        "short_trades": 28,
+        "fees": 15.180526736305945,
+        "funding": 0.69555913345323,
+        "monthly": {
+          "2026-09": {
+            "return_pct": -5.910886717878205,
+            "start": 1000,
+            "end": 940.891132821218,
+            "dd_pct": 6.992046660888951,
+            "closed": 11,
+            "carried_position": false
+          },
+          "2026-10": {
+            "return_pct": 0.7429121881373346,
+            "start": 940.891132821218,
+            "end": 947.8811277240503,
+            "dd_pct": 4.316912896862302,
+            "closed": 15,
+            "carried_position": false
+          },
+          "2026-11": {
+            "return_pct": 0.7735140083734882,
+            "start": 947.8811277240503,
+            "end": 955.2131210297244,
+            "dd_pct": 3.5846878003567895,
+            "closed": 13,
+            "carried_position": false
+          }
+        }
+      },
+      "trend_long_diagnostic": {
+        "return_pct": -5.924088841106235,
+        "end": 940.7591115889377,
+        "dd_pct": 8.855695649139783,
+        "closed": 11,
+        "wins": 2,
+        "stops": 9,
+        "long_pnl": -59.240888411062315,
+        "short_pnl": 0,
+        "long_trades": 11,
+        "short_trades": 0,
+        "fees": 4.172688460187016,
+        "funding": -0.2718556200602169,
+        "monthly": {
+          "2026-09": {
+            "return_pct": -2.057027181065496,
+            "start": 1000,
+            "end": 979.429728189345,
+            "dd_pct": 5.109139909796568,
+            "closed": 7,
+            "carried_position": false
+          },
+          "2026-10": {
+            "return_pct": -3.9482788287320103,
+            "start": 979.429728189345,
+            "end": 940.7591115889377,
+            "dd_pct": 4.101829926781719,
+            "closed": 4,
+            "carried_position": false
+          },
+          "2026-11": {
+            "return_pct": 0,
+            "start": 940.7591115889377,
+            "end": 940.7591115889377,
+            "dd_pct": 0,
+            "closed": 0,
+            "carried_position": false
+          }
+        }
+      },
+      "trend_both_double_cost": {
+        "return_pct": -6.108880804243421,
+        "end": 938.9111919575657,
+        "dd_pct": 10.184506530889559,
+        "closed": 39,
+        "wins": 13,
+        "stops": 26,
+        "long_pnl": -60.22837112596676,
+        "short_pnl": -0.8604369164675063,
+        "long_trades": 11,
+        "short_trades": 28,
+        "fees": 28.46720512761991,
+        "funding": 0.6308237597520269,
+        "monthly": {
+          "2026-09": {
+            "return_pct": -6.146633694740656,
+            "start": 1000,
+            "end": 938.5336630525934,
+            "dd_pct": 6.960594787030638,
+            "closed": 11,
+            "carried_position": false
+          },
+          "2026-10": {
+            "return_pct": -0.18755697910856073,
+            "start": 938.5336630525934,
+            "end": 936.773377666255,
+            "dd_pct": 4.403651886961624,
+            "closed": 15,
+            "carried_position": false
+          },
+          "2026-11": {
+            "return_pct": 0.22821040203304666,
+            "start": 936.773377666255,
+            "end": 938.9111919575657,
+            "dd_pct": 3.592303870450142,
+            "closed": 13,
+            "carried_position": false
+          }
+        }
+      }
+    }
+  ]
+}
