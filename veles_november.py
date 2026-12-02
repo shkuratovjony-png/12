@@ -84,13 +84,15 @@ def signals(bars):
             last_below=below
     return entries
 
-def replay(bars, rates, entries, protected):
+def replay(bars, rates, entries, protected, start=START, end=END):
     cash=peak=1000.; dd=0.; pos=None; pnls=[]; stops=0; funding=0.; fees=0.; forced=False
     gaps=[1.2**i for i in range(5)]
     levels=[1]+[1-.15*sum(gaps[:i])/sum(gaps) for i in range(1,6)]
     for t,o,h,l,c in bars:
-        if t<START:
+        if t<start:
             continue
+        if t>=end:
+            break
         if pos and t in rates:
             payment=-pos['qty']*o*rates[t]
             cash+=payment
@@ -123,7 +125,7 @@ def replay(bars, rates, entries, protected):
             elif c>=target:
                 # Close-confirmed proxy, instead of guessing the original MACD/ROC.
                 exit_price=c*(1-SLIP); reason='target'
-            elif t+MIN==END:
+            elif t+MIN==end:
                 exit_price=c*(1-SLIP); reason='end'; forced=True
             if reason:
                 fee=pos['qty']*exit_price*FEE
@@ -153,5 +155,5 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200); self.send_header('Content-Type','application/json'); self.end_headers(); self.wfile.write(payload)
 
 if __name__=='__main__':
-    threading.Thread(target=calculate,daemon=True).start()
-    HTTPServer(('0.0.0.0',int(os.getenv('PORT','10000'))),Handler).serve_forever()
+    from veles_trend_research import serve
+    serve()
