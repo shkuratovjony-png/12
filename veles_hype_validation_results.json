@@ -1,0 +1,89 @@
+{
+  "code_commit": "affeeb9660261432101ff16d0983449182fa9a84",
+  "source": "Bybit V5 linear market klines and funding history",
+  "period": "June through August 2026 UTC",
+  "symbol": "HYPEUSDT",
+  "candles": 132480,
+  "funding_records": 276,
+  "data_sha256": "cd9010181cc798fea64ff1631bbac81fa521fb022281d67511965698028c1ba4",
+  "long": {
+    "return_pct": -6.522846099332313,
+    "end": 934.7715390066769,
+    "dd_pct": 9.64887973475922,
+    "closed": 20,
+    "wins": 6,
+    "stops": 14,
+    "long_pnl": -65.2284609933231,
+    "short_pnl": 0,
+    "long_trades": 20,
+    "short_trades": 0,
+    "fees": 10.50788605078044,
+    "funding": -0.4934360996371181,
+    "monthly": {
+      "2026-06": {
+        "return_pct": -3.9415683422026393,
+        "start": 1000,
+        "end": 960.5843165779736,
+        "dd_pct": 4.555919514699614,
+        "closed": 4,
+        "carried_position": false
+      },
+      "2026-07": {
+        "return_pct": -2.3016950593959806,
+        "start": 960.5843165779736,
+        "end": 938.4745948219658,
+        "dd_pct": 2.6198798173616145,
+        "closed": 5,
+        "carried_position": false
+      },
+      "2026-08": {
+        "return_pct": -0.3945824251099017,
+        "start": 938.4745948219658,
+        "end": 934.7715390066769,
+        "dd_pct": 3.68643250568893,
+        "closed": 11,
+        "carried_position": false
+      }
+    }
+  },
+  "long_double_cost": {
+    "return_pct": -7.503773023059923,
+    "end": 924.9622697694008,
+    "dd_pct": 9.859309348785327,
+    "closed": 20,
+    "wins": 5,
+    "stops": 14,
+    "long_pnl": -75.03773023059921,
+    "short_pnl": 0,
+    "long_trades": 20,
+    "short_trades": 0,
+    "fees": 19.389628083579858,
+    "funding": -0.4583591213773922,
+    "monthly": {
+      "2026-06": {
+        "return_pct": -3.941514669090096,
+        "start": 1000,
+        "end": 960.584853309099,
+        "dd_pct": 4.505881870359785,
+        "closed": 4,
+        "carried_position": false
+      },
+      "2026-07": {
+        "return_pct": -2.5251634265679335,
+        "start": 960.584853309099,
+        "end": 936.3285159121864,
+        "dd_pct": 2.7902129880573723,
+        "closed": 5,
+        "carried_position": false
+      },
+      "2026-08": {
+        "return_pct": -1.213916477990895,
+        "start": 936.3285159121864,
+        "end": 924.9622697694008,
+        "dd_pct": 3.64198240580188,
+        "closed": 11,
+        "carried_position": false
+      }
+    }
+  }
+}
