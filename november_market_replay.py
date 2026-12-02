@@ -22,27 +22,30 @@ SYMBOLS = ('BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT', 'DOGEUSDT',
            'SUIUSDT', 'LINKUSDT', 'AVAXUSDT', 'ADAUSDT', 'HYPEUSDT', 'HUSDT')
 
 
-def download(symbol):
+def download(symbol, warm=WARM, start_time=START, end_time=END, with_volume=False):
     bars = []
-    for start in range(WARM, END, 1000 * MIN):
-        end = min(start + 1000 * MIN, END)
+    for start in range(warm, end_time, 1000 * MIN):
+        end = min(start + 1000 * MIN, end_time)
         data = public_market('kline', symbol, interval=1, start=start, end=end-1, limit=1000)
-        page = sorted((int(row[0]), *map(float, row[1:5]), float(row[6])) for row in data['list'])
+        page = sorted((int(row[0]), *map(float, row[1:5]), float(row[6]),
+                       *((float(row[5]),) if with_volume else ())) for row in data['list'])
         if data['symbol'] != symbol or [row[0] for row in page] != list(range(start, end, MIN)):
             raise ValueError(f'{symbol}: missing or duplicate minute at {start}')
         if any(not (0 < low <= min(op, close) <= max(op, close) <= high and turnover >= 0
                     and all(map(math.isfinite, (op, high, low, close, turnover))))
-               for _, op, high, low, close, turnover in page):
+               for _, op, high, low, close, turnover, *_ in page):
             raise ValueError(f'{symbol}: invalid candle at {start}')
+        if with_volume and any(not math.isfinite(row[6]) or row[6] < 0 for row in page):
+            raise ValueError(f'{symbol}: invalid base volume at {start}')
         bars.extend(page)
         time.sleep(.20)
     rates = {}
-    cursor = END - 1
-    while cursor >= START:
-        rows = public_market('funding/history', symbol, startTime=START, endTime=cursor, limit=200)['list']
+    cursor = end_time - 1
+    while cursor >= start_time:
+        rows = public_market('funding/history', symbol, startTime=start_time, endTime=cursor, limit=200)['list']
         for row in rows:
             t, rate = int(row['fundingRateTimestamp']), float(row['fundingRate'])
-            if row['symbol'] != symbol or not START <= t <= cursor or t % MIN or not math.isfinite(rate):
+            if row['symbol'] != symbol or not start_time <= t <= cursor or t % MIN or not math.isfinite(rate):
                 raise ValueError(f'{symbol}: invalid funding record')
             rates[t] = rate
         if len(rows) < 200:
