@@ -1,0 +1,371 @@
+{
+  "code_commit": "de3faddd3cf53f7bcf72adab988e96c629a8c681",
+  "period": [
+    "2026-11-29T00:00+10:00",
+    "2026-12-02T00:00+10:00"
+  ],
+  "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "BNBUSDT",
+    "DOGEUSDT",
+    "SUIUSDT",
+    "LINKUSDT",
+    "AVAXUSDT",
+    "ADAUSDT",
+    "HYPEUSDT",
+    "HUSDT"
+  ],
+  "starting_balance": 1000.0,
+  "minute_candles_per_pair": 4320,
+  "fee_per_fill": 0.00055,
+  "slippage_per_fill": 0.00035,
+  "risk_per_trade": 0.006,
+  "daily_goal": 0.0075,
+  "daily_loss_limit": 0.015,
+  "data": {
+    "BTCUSDT": {
+      "sha256": "c83c758f9880c1247bd6bbb66042016357bfe48ae57110cad2f01e50599e2075",
+      "funding_records": 9
+    },
+    "ETHUSDT": {
+      "sha256": "e6ac9911084e6eb2704582e1b1ab11d94c7b4f9f423fc6b1e4ae998a3462be18",
+      "funding_records": 9
+    },
+    "SOLUSDT": {
+      "sha256": "a05fb73434e22f2f4cf3dd3239c2a750cec9f62d1fd13fad5d23a07e28dbc522",
+      "funding_records": 9
+    },
+    "XRPUSDT": {
+      "sha256": "0c40f28a4d1107bfda1897d74ad7a8d6bb1855425454e8830b14ecf54c7e95de",
+      "funding_records": 9
+    },
+    "BNBUSDT": {
+      "sha256": "c1967516782beca11b3ff6c68a4a6f8ede3fbab0d61c6df4fcfe83c88b881326",
+      "funding_records": 9
+    },
+    "DOGEUSDT": {
+      "sha256": "41d6a68924ad944f058dc08ece1df3ebb221adf1b8f5cddf550958cbbc119c38",
+      "funding_records": 9
+    },
+    "SUIUSDT": {
+      "sha256": "d0f752639da16349a498aa9a806915e3945ff856ccefddcc4f575b6a26f233d1",
+      "funding_records": 9
+    },
+    "LINKUSDT": {
+      "sha256": "72f49101b628598ea2020c510b50f434b453e549e57dc568924da323c5ab4f00",
+      "funding_records": 9
+    },
+    "AVAXUSDT": {
+      "sha256": "570ccd6deed41d831aa4113f3be83cde07f07a0bc22e787995a445721ee1c809",
+      "funding_records": 9
+    },
+    "ADAUSDT": {
+      "sha256": "98cc873522208846fe85a6f2adacbb2d2098afb7f42ce5e72532b89129decdec",
+      "funding_records": 9
+    },
+    "HYPEUSDT": {
+      "sha256": "9018fb58e392a7058940a524482f3c12b0069e5eaee11c02f647c6c07e254359",
+      "funding_records": 9
+    },
+    "HUSDT": {
+      "sha256": "b8cfa6a54d2241eae17fedf946f3366d1eae1c47aeb5d75210a58f4b9e9fe3c4",
+      "funding_records": 18
+    }
+  },
+  "end": 975.3239315765258,
+  "pnl": -24.67606842347425,
+  "return_pct": -2.467606842347425,
+  "drawdown_pct": 3.4308312029110777,
+  "trades": [
+    {
+      "entry_time": "2026-11-29T05:30+10:00",
+      "exit_time": "2026-11-29T11:30+10:00",
+      "symbol": "SUIUSDT",
+      "side": "short",
+      "setup": "breakout",
+      "rank": 1,
+      "candidates": 1,
+      "market": -1,
+      "breadth": 0.5,
+      "relative_24h_pct": 1.85636152885153,
+      "volume_ratio": 1.68704608876723,
+      "entry": 0.6535711700000001,
+      "stop_initial": 0.6590577207963639,
+      "stop_final": 0.6590577207963639,
+      "target": 0.6406777756285451,
+      "exit": 0.65202813,
+      "reason": "time",
+      "risk": 6.0,
+      "notional": 608.9840233830439,
+      "pnl": 0.7837053770631333,
+      "fees": 0.6690916508022335,
+      "funding": 0.015024447656537902,
+      "after": 1000.783705377063
+    },
+    {
+      "entry_time": "2026-11-29T12:30+10:00",
+      "exit_time": "2026-11-29T15:21+10:00",
+      "symbol": "SUIUSDT",
+      "side": "short",
+      "setup": "prior_level_retest",
+      "rank": 1,
+      "candidates": 2,
+      "market": -1,
+      "breadth": 0.75,
+      "relative_24h_pct": 2.0465665556940515,
+      "volume_ratio": 1.3032508873455138,
+      "entry": 0.651072045,
+      "stop_initial": 0.6536073413399992,
+      "stop_final": 0.6536073413399992,
+      "target": 0.645114098601002,
+      "exit": 0.6538361039094682,
+      "reason": "stop",
+      "risk": 6.0,
+      "notional": 1121.971093595816,
+      "pnl": -5.999999999999999,
+      "fees": 1.236787969572133,
+      "funding": 0.0,
+      "after": 994.783705377063
+    },
+    {
+      "entry_time": "2026-11-29T17:00+10:00",
+      "exit_time": "2026-11-29T18:22+10:00",
+      "symbol": "ADAUSDT",
+      "side": "short",
+      "setup": "breakout",
+      "rank": 1,
+      "candidates": 1,
+      "market": -1,
+      "breadth": 0.6666666666666666,
+      "relative_24h_pct": 1.2447088773008375,
+      "volume_ratio": 1.6714141683609591,
+      "entry": 0.143649705,
+      "stop_initial": 0.14470787088428474,
+      "stop_final": 0.14470787088428474,
+      "target": 0.1411630151719308,
+      "exit": 0.14121242222724098,
+      "reason": "target",
+      "risk": 4.4765266741967835,
+      "notional": 507.3634007592798,
+      "pnl": 8.030934698148508,
+      "fees": 0.5533651439774596,
+      "funding": -0.024058081052626457,
+      "after": 1002.8146400752115
+    },
+    {
+      "entry_time": "2026-11-30T07:30+10:00",
+      "exit_time": "2026-11-30T13:15+10:00",
+      "symbol": "AVAXUSDT",
+      "side": "short",
+      "setup": "breakout",
+      "rank": 1,
+      "candidates": 2,
+      "market": -1,
+      "breadth": 0.5833333333333334,
+      "relative_24h_pct": 1.1812648253316627,
+      "volume_ratio": 4.206448912052401,
+      "entry": 6.380765950000001,
+      "stop_initial": 6.4682919216419315,
+      "stop_final": 6.4682919216419315,
+      "target": 6.175079916641463,
+      "exit": 6.4705558238145064,
+      "reason": "stop",
+      "risk": 6.016887840451269,
+      "notional": 396.3773060192313,
+      "pnl": -6.0194108680242975,
+      "fees": 0.4390828293772452,
+      "funding": -0.0025230275730265326,
+      "after": 996.7952292071872
+    },
+    {
+      "entry_time": "2026-11-30T18:00+10:00",
+      "exit_time": "2026-11-30T18:24+10:00",
+      "symbol": "DOGEUSDT",
+      "side": "long",
+      "setup": "prior_level_retest",
+      "rank": 1,
+      "candidates": 1,
+      "market": 0,
+      "breadth": 0.25,
+      "relative_24h_pct": 1.8373423167900027,
+      "volume_ratio": 1.4410238428031517,
+      "entry": 0.057940272,
+      "stop_initial": 0.05765739810890225,
+      "stop_final": 0.05765739810890225,
+      "target": 0.058605025644079725,
+      "exit": 0.05763721801956413,
+      "reason": "stop",
+      "risk": 4.485578531432343,
+      "notional": 708.8934209724268,
+      "pnl": -4.485578531432342,
+      "fees": 0.7777434537769591,
+      "funding": 0.0,
+      "after": 992.3096506757548
+    },
+    {
+      "entry_time": "2026-11-30T19:15+10:00",
+      "exit_time": "2026-11-30T20:18+10:00",
+      "symbol": "ADAUSDT",
+      "side": "short",
+      "setup": "pullback",
+      "rank": 1,
+      "candidates": 1,
+      "market": -1,
+      "breadth": 0.5,
+      "relative_24h_pct": -0.09223930349904208,
+      "volume_ratio": 1.3265655555274225,
+      "entry": 0.143649705,
+      "stop_initial": 0.14489624459573155,
+      "stop_final": 0.14489624459573155,
+      "target": 0.1407203369500308,
+      "exit": 0.14494695828134008,
+      "reason": "stop",
+      "risk": 3.3490450710306727,
+      "notional": 330.42271092059406,
+      "pnl": -3.3490450710306727,
+      "fees": 0.3651061484200893,
+      "funding": 0.0,
+      "after": 988.9606056047242
+    },
+    {
+      "entry_time": "2026-12-01T00:15+10:00",
+      "exit_time": "2026-12-01T00:30+10:00",
+      "symbol": "AVAXUSDT",
+      "side": "short",
+      "setup": "breakout",
+      "rank": 1,
+      "candidates": 3,
+      "market": -1,
+      "breadth": 0.5833333333333334,
+      "relative_24h_pct": 0.7473160797724032,
+      "volume_ratio": 2.6957654400133624,
+      "entry": 6.317788,
+      "stop_initial": 6.398837332378888,
+      "stop_final": 6.398837332378888,
+      "target": 6.1273220689096135,
+      "exit": 6.4010769254452216,
+      "reason": "stop",
+      "risk": 5.933763633628345,
+      "notional": 415.22457614573744,
+      "pnl": -5.933763633628345,
+      "fees": 0.4597577370034549,
+      "funding": 0.0,
+      "after": 983.0268419710958
+    },
+    {
+      "entry_time": "2026-12-01T01:30+10:00",
+      "exit_time": "2026-12-01T03:14+10:00",
+      "symbol": "ADAUSDT",
+      "side": "short",
+      "setup": "pullback",
+      "rank": 1,
+      "candidates": 1,
+      "market": -1,
+      "breadth": 0.5833333333333334,
+      "relative_24h_pct": 0.24028746281761215,
+      "volume_ratio": 1.2482621268393415,
+      "entry": 0.14215023,
+      "stop_initial": 0.14453384747167494,
+      "stop_final": 0.14453384747167494,
+      "target": 0.13654872894156384,
+      "exit": 0.14458443431829004,
+      "reason": "stop",
+      "risk": 4.423620788869931,
+      "notional": 242.6083871380725,
+      "pnl": -4.40004495463955,
+      "fees": 0.26915418248539125,
+      "funding": 0.02357583423038064,
+      "after": 978.6267970164563
+    },
+    {
+      "entry_time": "2026-12-01T18:15+10:00",
+      "exit_time": "2026-12-01T19:05+10:00",
+      "symbol": "XRPUSDT",
+      "side": "short",
+      "setup": "vwap_reversal",
+      "rank": 1,
+      "candidates": 4,
+      "market": 0,
+      "breadth": 0.08333333333333333,
+      "relative_24h_pct": 1.007087471487822,
+      "volume_ratio": 1.4350101971312679,
+      "entry": 0.9518667300000001,
+      "stop_initial": 0.9577733432090282,
+      "stop_final": 0.9577733432090282,
+      "target": 0.9385976033068296,
+      "exit": 0.9581085638791514,
+      "reason": "stop",
+      "risk": 3.30286543993054,
+      "notional": 431.12309944882014,
+      "pnl": -3.30286543993054,
+      "fees": 0.47579030072026784,
+      "funding": 0.0,
+      "after": 975.3239315765258
+    }
+  ],
+  "days": [
+    {
+      "date": "2026-11-29",
+      "start": 1000.0,
+      "entries": 3,
+      "losses": 1,
+      "market": {
+        "-1": 96
+      },
+      "skips": {
+        "no_signal": 45,
+        "position_open": 40,
+        "late": 8
+      },
+      "halt": null,
+      "halted_at": null,
+      "end": 1002.8146400752115,
+      "pnl": 2.814640075211514,
+      "return_pct": 0.2814640075211594
+    },
+    {
+      "date": "2026-11-30",
+      "start": 1002.8146400752115,
+      "entries": 3,
+      "losses": 3,
+      "market": {
+        "-1": 35,
+        "0": 61
+      },
+      "skips": {
+        "no_signal": 54,
+        "position_open": 28,
+        "day_limit": 10
+      },
+      "halt": "risk_budget",
+      "halted_at": "2026-11-30T21:15+10:00",
+      "end": 988.9606056047242,
+      "pnl": -13.854034470487363,
+      "return_pct": -1.381514979622589
+    },
+    {
+      "date": "2026-12-01",
+      "start": 988.9606056047242,
+      "entries": 3,
+      "losses": 3,
+      "market": {
+        "-1": 33,
+        "0": 63
+      },
+      "skips": {
+        "no_signal": 70,
+        "position_open": 10,
+        "execution_or_cooldown": 2,
+        "day_limit": 10
+      },
+      "halt": "risk_budget",
+      "halted_at": "2026-12-01T21:15+10:00",
+      "end": 975.3239315765258,
+      "pnl": -13.6366740281984,
+      "return_pct": -1.3788895079253405
+    }
+  ]
+}
