@@ -8,11 +8,12 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-from november_market_replay import SYMBOLS, download, log
-from three_day_desk_replay import DAY, END, START
+from november_market_replay import DAY, OFFSET, SYMBOLS, download, log, stamp
 
+START = stamp('2026-11-24')-OFFSET
+END = stamp('2026-11-27')-OFFSET
 WARM = START-2*DAY
-state = {'phase':'downloading','experiment':'manual_chart_replay'}
+state = {'phase':'downloading','experiment':'manual_chart_replay_3pct'}
 tape = None
 
 
