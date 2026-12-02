@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import json
 import math
+import os
 from datetime import datetime
 from pathlib import Path
 from statistics import median
@@ -15,8 +16,8 @@ DAY = 1440*MIN
 FEE = .00055
 SLIP = .00035
 TZ = ZoneInfo('Asia/Vladivostok')
-TAPE = Path('/tmp/manual_chart_bybit_tape.json.gz')
-STATE = Path('/tmp/manual_chart_journal.json')
+TAPE = Path(os.environ.get('CHART_REPLAY_TAPE','/tmp/manual_chart_bybit_tape.json.gz'))
+STATE = Path(os.environ.get('CHART_REPLAY_JOURNAL','/tmp/manual_chart_journal.json'))
 
 
 def clock(t):
@@ -50,9 +51,10 @@ def close_trade(t, raw, reason):
     day['trades'].append(trade)
     s['position'] = None
     print(f"CLOSED {clock(t)} {p['symbol']} {reason} P&L={pnl:+.4f} balance={s['cash']:.4f}")
-    if s['cash'] > day['start']+1e-8:
+    gain = s['cash']-day['start']
+    if gain>1e-8 and gain+1e-8>=day['start']*s.get('daily_goal',0.):
         day.update(status='profit_locked',locked_at=clock(t),end=s['cash'])
-        print(f"DAY CLOSED IN PROFIT {s['cash']-day['start']:+.4f}; no further entries allowed today")
+        print(f"DAY GOAL REACHED {gain:+.4f}; no further entries allowed today")
 
 
 def bar_at(symbol,t):
@@ -98,7 +100,7 @@ def market_close(reason):
     if p['side']*(op-p['stop']) <= 0:
         close_trade(t,op,'стоп с гэпом')
     elif p['side']*(op-p['target']) > 0:
-        close_trade(t,p['target'],'цель задетa на открытии минуты')
+        close_trade(t,p['target'],'цель достигнута на открытии минуты')
     else:
         close_trade(t,op,reason)
     s['time'] += MIN
@@ -111,17 +113,31 @@ def enter(args):
     t = s['time']
     note('вход',args.reason,symbol=args.symbol,side=args.side,stop=args.stop,target=args.target,risk=args.risk)
     entry = bar_at(args.symbol,t)[1]*(1+side*SLIP)
-    if not (0 < args.risk <= s['cash']*.01 and args.stop > 0 and args.target > 0
+    if not (0 < args.risk <= s['cash']*s.get('risk_cap',.01) and args.stop > 0 and args.target > 0
             and side*(entry-args.stop)>0 and side*(args.target-entry)>0):
         print('NO FILL: observed opening price violated submitted stop or target conditions')
         return
     stop_fill = args.stop*(1-side*SLIP)
     risk_per_unit = side*(entry-stop_fill)+FEE*(entry+stop_fill)
-    qty = min(args.risk/risk_per_unit,2*s['cash']/entry)
+    qty = min(args.risk/risk_per_unit,s.get('notional_cap',2.)*s['cash']/entry)
     s['position'] = dict(symbol=args.symbol,side=side,entry=entry,qty=qty,stop=args.stop,target=args.target,
                          fee=qty*entry*FEE,open_ms=t,entry_time=clock(t),reason=args.reason,
                          risk=qty*risk_per_unit,funding=0.)
-    print(f"OPEN {clock(t)} {args.symbol} {args.side} price={entry:.8g} stop={args.stop:g} target={args.target:g} risk={qty*risk_per_unit:.4f}")
+    print(f"OPEN {clock(t)} {args.symbol} {args.side} price={entry:.8g} stop={args.stop:g} target={args.target:g} "
+          f"risk={qty*risk_per_unit:.4f} notional={qty*entry:.2f}")
+
+
+def amend(args):
+    p = s['position']
+    if not p:
+        raise ValueError('No position to amend')
+    side,close = p['side'],bar_at(p['symbol'],s['time']-MIN)[4]
+    stop,target = args.stop,args.target
+    if not (min(stop,target)>0 and side*(close-stop)>0 and side*(target-close)>0):
+        raise ValueError('Bracket must surround the last observed price')
+    note('изменение стопа и цели',args.reason,stop=stop,target=target,old_stop=p['stop'],old_target=p['target'])
+    p.setdefault('stop_initial',p['stop']); p.setdefault('target_initial',p['target'])
+    p.update(stop=stop,target=target)
 
 
 def group(rows,n):
@@ -140,7 +156,9 @@ def group(rows,n):
 def screen(args):
     t = s['time']
     end = (t-tape['warm'])//MIN
-    print(f"SCREEN {clock(t)} balance={s['cash']:.4f} days={len(s['days'])} status={s['days'][-1].get('status')}")
+    day=s['days'][-1]
+    print(f"SCREEN {clock(t)} balance={s['cash']:.4f} day_net={s['cash']-day['start']:+.4f} "
+          f"day_goal={day['start']*s.get('daily_goal',0.):.4f} status={day.get('status')}")
     if s['position']:
         p=s['position']
         c=bar_at(p['symbol'],t-MIN)[4]
@@ -186,9 +204,10 @@ def plot(args):
     fig.tight_layout(); fig.savefig('/tmp/manual_chart_screen.png',dpi=115); plt.close(fig)
 
 
-def init(t):
-    return {'time':t,'day_origin':t,'cash':1000.,'position':None,
-            'days':[{'date':clock(t)[:10],'start':1000.,'trades':[]}],'journal':[]}
+def init(t,balance=1000.,daily_goal=0.,risk_cap=.01,notional_cap=2.):
+    return {'time':t,'day_origin':t,'cash':balance,'position':None,'daily_goal':daily_goal,
+            'risk_cap':risk_cap,'notional_cap':notional_cap,
+            'days':[{'date':clock(t)[:10],'start':balance,'trades':[]}],'journal':[]}
 
 
 def next_day(reason):
@@ -210,12 +229,17 @@ if __name__ == '__main__':
     sub=parser.add_subparsers(dest='command',required=True)
     reset=sub.add_parser('init')
     reset.add_argument('--tape-checksum',action='store_true')
+    reset.add_argument('--balance',type=float,default=1000.)
+    reset.add_argument('--daily-goal-pct',type=float,default=0.)
+    reset.add_argument('--risk-cap-pct',type=float,default=1.)
+    reset.add_argument('--notional-cap',type=float,default=2.)
     for verb in ('screen','plot'):
         p=sub.add_parser(verb); p.add_argument('symbols',nargs='*'); p.add_argument('-m','--minutes',type=int,default=15)
         p.add_argument('-n','--count',type=int,default=8); p.add_argument('--only',action='store_true')
     p=sub.add_parser('go'); p.add_argument('time'); p.add_argument('reason')
     p=sub.add_parser('open'); p.add_argument('symbol'); p.add_argument('side',choices=('long','short'))
     p.add_argument('stop',type=float); p.add_argument('target',type=float); p.add_argument('risk',type=float); p.add_argument('reason')
+    p=sub.add_parser('amend'); p.add_argument('stop',type=float); p.add_argument('target',type=float); p.add_argument('reason')
     for verb in ('close','day'):
         p=sub.add_parser(verb); p.add_argument('reason')
     sub.add_parser('journal')
@@ -224,7 +248,9 @@ if __name__ == '__main__':
     if args.command=='init':
         if STATE.exists():
             raise SystemExit('Existing journal. Replay initialization is immutable.')
-        s=init(tape['start']); save()
+        if not (args.balance>0 and args.daily_goal_pct>=0 and 0<args.risk_cap_pct<=100 and args.notional_cap>=1):
+            raise SystemExit('Invalid replay settings.')
+        s=init(tape['start'],args.balance,args.daily_goal_pct/100,args.risk_cap_pct/100,args.notional_cap); save()
         if args.tape_checksum:
             print('Source SHA256',hashlib.sha256(TAPE.read_bytes()).hexdigest())
     else:
@@ -244,6 +270,8 @@ if __name__ == '__main__':
                 print('AT',clock(s['time']))
             elif args.command=='open':
                 enter(args)
+            elif args.command=='amend':
+                amend(args)
             elif args.command=='close':
                 note('ручной выход',args.reason); market_close(args.reason)
             elif args.command=='day':
