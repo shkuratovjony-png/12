@@ -74,6 +74,13 @@ s=s.replace(anchor,anchor+"""    if os.getenv('SOVPALI_TELEGRAM_TRANSPORT')=='po
         from amvera_payment_audit import audit_pending
         threading.Thread(target=audit_pending,args=(db,),daemon=True,name='amvera-payment-audit').start()
 """,1)
+s=s.replace(anchor,anchor+"""    if os.getenv('SOVPALI_TELEGRAM_TRANSPORT')=='polling':
+        try:
+            from admin_monitor import start_if_configured
+            start_if_configured(db,TOKEN)
+        except Exception as exc:
+            print('SOVPALI_OWNER_START_ERROR',type(exc).__name__,flush=True)
+""",1)
 compile(s,"app.py","exec")
 p.write_text(s,encoding="utf-8")
 print("SOVPALI_AMVERA_POLLING_PATCH_OK",flush=True)
