@@ -1,248 +1,144 @@
-<!DOCTYPE html>
-
+<!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1" name="viewport"/>
-<meta content="#0a0910" name="theme-color"/>
-<meta content="Моя пошаговая инструкция: создаём картинку, оживляем её и собираем короткую историю. Локально на компьютере или в облаке." name="description"/>
-<title>Своя нейростудия — Digital Skill</title>
-<link href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230a0910'/%3E%3Cpath d='M20 17h15c18 0 18 30 0 30H20V17Zm9 8v14h5c8 0 8-14 0-14h-5Z' fill='%23f286cd'/%3E%3C/svg%3E" rel="icon"/>
-<link href="./style.css" rel="stylesheet"/>
-<script defer="" src="./app.js"></script>
-<meta content="Своя нейростудия — Digital Skill" property="og:title"/><meta content="Показываю, как создать картинку, оживить её и собрать короткую историю. С примерами, готовыми описаниями и отдельными шагами для Mac, Windows и облака." property="og:description"/><meta content="article" property="og:type"/><meta content="ru_RU" property="og:locale"/><meta content="https://digital-skill.ru/static/ai-studio/index.html" property="og:url"/><meta content="https://digital-skill.ru/static/ai-studio/assets/film-01.jpg" property="og:image"/><meta content="strict-origin-when-cross-origin" name="referrer"/><link href="https://digital-skill.ru/static/ai-studio/index.html" rel="canonical"/></head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf9fc">
+  <meta name="description" content="Я собрал три готовых задания для помощника: настроить студию, сделать первый ролик и доработать его простыми словами.">
+  <title>Своя нейростудия — три простых шага | Digital Skill</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23c3338e'/%3E%3Cpath d='M20 17h15c18 0 18 30 0 30H20V17Zm9 8v14h5c8 0 8-14 0-14h-5Z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script src="./app.js?v=2" defer></script>
+</head>
 <body>
-<a class="skip-link" href="#guide">Перейти к инструкции</a><noscript><p class="noscript-note page-width">Чтобы переключать компьютер, копировать описания и смотреть видео здесь, включи JavaScript. <a href="https://www.youtube.com/@sovpalilove" rel="noopener noreferrer" target="_blank">Мои видео можно открыть на YouTube</a>.</p></noscript>
-<div aria-hidden="true" class="reading-line"><i id="reading-progress"></i></div>
-<header class="header">
-<a aria-label="Digital Skill, к началу" class="brand" href="#top"><span aria-hidden="true" class="brand-symbol">d<span>↗</span></span><span>Digital<span class="brand-pink">Skill</span><small>ПРОБУЮ. ПОКАЗЫВАЮ. ОБЪЯСНЯЮ.</small></span></a>
-<nav aria-label="Основная навигация" class="header-nav"><a href="#examples">Примеры</a><a href="#guide">Инструкция</a><a href="#cloud">Как работает облако</a></nav>
-<a class="header-start" href="#route">Начать <span aria-hidden="true">↗</span></a>
-</header>
-<main id="top">
-<section aria-labelledby="page-title" class="hero page-width">
-<div class="hero-copy">
-<p class="eyebrow"><span class="status-dot"></span> МОЯ ПРАКТИКА · ТВОЙ ПЕРВЫЙ РОЛИК</p>
-<h1 id="page-title">Своя<br/><span class="hero-highlight">нейростудия.</span><br/><span class="hero-line">На твоём компьютере.</span></h1>
-<p class="hero-intro">Я создаю картинки, оживляю их и собираю маленькие истории. Здесь покажу, как начать самому — с понятными шагами и готовыми примерами.</p>
-<div class="hero-actions"><a class="button button-primary" href="#route">Сделать первый ролик <span aria-hidden="true">↗</span></a><a class="button button-text" href="#examples"><span aria-hidden="true" class="small-play">▶</span> Сначала посмотреть</a></div>
-<p class="hero-note"><span aria-hidden="true">✦</span> Локальная генерация — без платы сервису за каждую попытку. Нужен подходящий компьютер.</p>
-</div>
-<div aria-label="Кадр из моего ролика «А у тебя есть мечта?»" class="hero-visual">
-<div aria-hidden="true" class="visual-grid"></div><div aria-hidden="true" class="visual-orbit orbit-one"></div><div aria-hidden="true" class="visual-orbit orbit-two"></div>
-<div class="studio-frame">
-<div class="studio-topline"><span><i></i><i></i><i></i></span><span>МОЯ ТВОРЧЕСКАЯ СТУДИЯ</span><span>01</span></div>
-<div class="studio-art"><img alt="Мультяшные парень и девушка смотрят друг на друга под дождём" class="hero-film" fetchpriority="high" height="720" src="./assets/film-01.jpg" width="1280"/><a aria-label="Посмотреть мои видео" class="hero-film-play" href="#examples">▶</a><span class="art-caption">ОДИН ВЗГЛЯД.<br/>ЦЕЛАЯ ИСТОРИЯ.</span></div>
-<div class="studio-timeline"><span class="time-label">00:00</span><div class="timeline-track"><i></i><i></i><i></i><i></i><i></i><b></b></div><span class="time-label">ТВОЯ ИСТОРИЯ</span></div>
-</div>
-<div class="float-chip chip-image"><span class="chip-icon">▧</span><div><b>Сначала — картинка</b><span>Qwen-Image</span></div><span class="chip-check">✓</span></div>
-<div class="float-chip chip-video"><span class="chip-icon">▷</span><div><b>Потом — движение</b><span>LTX</span></div><span class="chip-arrow">↗</span></div>
-<span class="visual-footnote">КАДР ИЗ МОЕГО РОЛИКА «А У ТЕБЯ ЕСТЬ МЕЧТА?»</span>
-</div>
-</section>
-<div class="workflow-strip"><div class="page-width workflow-inner"><span class="workflow-label">ВСЁ НАЧИНАЕТСЯ С ИДЕИ</span><span><b>01</b> Картинка</span><i aria-hidden="true">→</i><span><b>02</b> Движение</span><i aria-hidden="true">→</i><span><b>03</b> История</span><span class="workflow-end">ТВОЯ.</span></div></div>
-<section aria-labelledby="examples-title" class="examples-section page-width section-space" id="examples">
-<div class="section-heading"><div><p class="eyebrow">СНАЧАЛА — РЕЗУЛЬТАТ</p><h2 id="examples-title">Посмотри, ради чего<br/>всё это.</h2></div><p class="section-intro">Мне нравится превращать простые идеи в короткие истории. Здесь — примеры и пояснения, как они сделаны.</p></div>
-<div aria-label="Примеры видео" class="video-grid" id="video-grid"></div>
-<p class="section-footnote">Это мои работы с канала @sovpalilove. Показываю их для вдохновения: в готовом ролике есть и генерация, и монтаж. Видео загружается после нажатия.</p>
-</section>
-<section aria-labelledby="route-title" class="route-section page-width section-space" id="route">
-<div class="route-heading"><p class="eyebrow">ШАГ НОЛЬ</p><h2 id="route-title">С чего начнём?</h2><p>Я подготовил несколько путей. Выбери свой — и увидишь подходящие шаги.</p></div>
-<div aria-label="Способ запуска" class="route-tabs" role="tablist">
-<button aria-controls="panel-mac" aria-selected="true" class="route-tab is-active" data-route="mac" id="tab-mac" role="tab" type="button"><span aria-hidden="true" class="route-icon">⌘</span><span><b>У меня Mac</b><small>На своём компьютере</small></span><span class="route-dot"></span></button>
-<button aria-controls="panel-windows" aria-selected="false" class="route-tab" data-route="windows" id="tab-windows" role="tab" tabindex="-1" type="button"><span aria-hidden="true" class="route-icon windows-icon">⊞</span><span><b>У меня Windows</b><small>На своём компьютере</small></span><span class="route-dot"></span></button>
-<button aria-controls="panel-cloud" aria-selected="false" class="route-tab" data-route="cloud" id="tab-cloud" role="tab" tabindex="-1" type="button"><span aria-hidden="true" class="route-icon">☁</span><span><b>Хочу через облако</b><small>Даже со слабого ноутбука</small></span><span class="route-dot"></span></button>
-</div>
-<div aria-labelledby="tab-mac" class="route-panel" data-content="mac-requirements" id="panel-mac" role="tabpanel"><div><span class="tag tag-pink">КАРТИНКА + ВИДЕО НА МОЁМ MAC</span><h3>Проверяю три вещи: чип, память и macOS.</h3><p>Для этого пути мне нужен <b>Apple Silicon: M1 или новее</b>. Для локального видео в актуальном LTX Desktop — <b>macOS 26+</b>. По памяти ориентир — <b>32 ГБ</b>, разработчик рекомендует <b>48 ГБ и больше</b>. Под LTX освобождаю от 100 ГБ, под Qwen — дополнительное место.</p><p>Смотрю параметры в меню Apple → «Об этом Mac». Для Intel, 16 ГБ памяти или старой macOS выбираю облачный вариант этого урока.</p><a class="text-link" href="https://github.com/Lightricks/LTX-Desktop#system-requirements" rel="noopener noreferrer" target="_blank">Проверить требования разработчика ↗</a></div><a class="text-link" href="#prepare">К шагам для Mac ↗</a></div>
-<div aria-labelledby="tab-windows" class="route-panel" data-content="windows-requirements" hidden="" id="panel-windows" role="tabpanel"><div><span class="tag tag-cyan">ОБЕ МОДЕЛИ В ОДНОЙ ПРОГРАММЕ</span><h3>Проверяю память именно видеокарты.</h3><p>В этом уроке я использую стандартный путь через ComfyUI. Для LTX разработчик указывает <b>NVIDIA с 32 ГБ видеопамяти и больше</b>, <b>32 ГБ оперативной памяти</b> и от <b>100 ГБ места</b> под LTX. Под Qwen и результаты нужен дополнительный запас.</p><p>Видеопамять и оперативная память — разные вещи. На 16–24 ГБ видеопамяти есть другие облегчённые варианты, но этот набор настроек не обещает работу на любой карте.</p><a class="text-link" href="https://docs.ltx.io/open-source-model/getting-started/system-requirements/" rel="noopener noreferrer" target="_blank">Проверить требования разработчика ↗</a></div><a class="text-link" href="#prepare">К шагам для Windows ↗</a></div>
-<div aria-labelledby="tab-cloud" class="route-panel" data-content="cloud-requirements" hidden="" id="panel-cloud" role="tabpanel"><div><span class="tag tag-purple">МОЩНЫЙ КОМПЬЮТЕР В БРАУЗЕРЕ</span><h3>Мой ноутбук показывает, облако считает.</h3><p>Я беру готовую студию ComfyUI на RunPod. Программа работает на удалённой видеокарте, а я загружаю картинку и забираю готовый ролик через браузер. Подойдёт и слабый ноутбук с нормальным интернетом.</p><p><b>Код доступен для самостоятельного запуска. Аренда компьютера платная.</b> В подробных шагах ниже покажу, как проверить цену, запустить студию и остановить расходы после работы.</p></div><a class="text-link" href="#cloud">Открыть облачную инструкцию ↗</a></div>
-</section>
-<div class="guide-layout page-width section-space" id="guide">
-<aside aria-label="Оглавление инструкции" class="guide-sidebar">
-<div class="sidebar-inner"><p class="eyebrow">ТВОЯ ДОРОЖНАЯ КАРТА</p><nav class="step-nav"><a data-nav="prepare" href="#prepare"><span>01</span> Подготовить студию</a><a data-nav="image" href="#image"><span>02</span> Создать картинку</a><a data-nav="motion" href="#motion"><span>03</span> Добавить движение</a><a data-nav="story" href="#story"><span>04</span> Собрать историю</a><a data-nav="cloud" href="#cloud"><span>05</span> Разобраться с облаком</a><a data-nav="help" href="#help"><span>06</span> Найти ответ</a></nav><div class="progress-box"><div><span>Твой прогресс</span><b id="step-count">0 / 4</b></div><div class="progress-track"><i id="step-progress"></i></div><p>Отмечай готовые шаги. Я сохраню их в этом браузере.</p><button class="reset-progress" id="reset-progress" type="button">Сбросить отметки</button></div><a class="sidebar-download" href="#materials"><span aria-hidden="true">↓</span> Забрать материалы</a></div>
-</aside>
-<div class="guide-content">
-<section aria-labelledby="prepare-title" class="lesson" id="prepare">
-<div class="lesson-heading"><span class="step-number">01</span><div><p class="eyebrow">НАСТРАИВАЮ ОДИН РАЗ</p><h2 id="prepare-title">Готовлю студию.</h2></div></div>
-<p class="lead">Для этого урока я беру Qwen-Image-2512 для картинок и LTX-2.5 для видео. Выше выбираю свой компьютер — здесь появляются именно его шаги. Названия программ оставляю такими, какими ты увидишь их на экране.</p>
-<div class="tool-duo"><article class="tool-card"><div class="tool-top"><span class="tool-glyph">Q</span><span class="tag">КАРТИНКА</span></div><h3>Qwen-Image-2512</h3><p>Описываю героя и сцену — получаю изображение, которое потом можно оживить.</p><a class="text-link" href="https://huggingface.co/Qwen/Qwen-Image-2512" rel="noopener noreferrer" target="_blank">Модель для этого урока ↗</a></article><article class="tool-card"><div class="tool-top"><span class="tool-glyph tool-glyph-ltx">L<span>↗</span></span><span class="tag">ВИДЕО</span></div><h3>LTX-2.5</h3><p>Добавляю картинку и объясняю, что должно двигаться. Получаю короткий видеокадр.</p><a class="text-link" href="https://github.com/Lightricks/LTX-Desktop" rel="noopener noreferrer" target="_blank">Программа для видео ↗</a></article></div>
-<div class="instruction-card" data-content="installation"><div data-route-content="mac"><div>
-<h3>На Mac: сначала картинка, потом короткий ролик</h3>
-<p>Я разделю работу на два понятных этапа: Qwen-Image-2512 рисует первый кадр в Draw Things, а LTX-2.5 оживляет его в LTX Desktop. Для этого маршрута нужен Mac с Apple Silicon — M1 или новее. Для локального видео LTX нужен macOS 26 или новее; 32 ГБ общей памяти — ориентир для старта, 48 ГБ и больше — рекомендация разработчика. Освободи от 100 ГБ под LTX и дополнительное место под Qwen: размер его файлов покажет загрузчик.</p>
-<ol class="route-actions">
-<li>
-<p>Сначала я устанавливаю Draw Things. Открой <a href="https://drawthings.ai/" rel="noopener noreferrer" target="_blank">официальный сайт Draw Things</a> и перейди в App Store. Если магазин недоступен, на сайте есть <a href="https://drawthings.ai/downloads/" rel="noopener noreferrer" target="_blank">официальная загрузка для Mac</a>. Установи приложение и выбери работу на своём устройстве — Local Only / local compute. Облачные вычисления для этого шага не нужны.</p>
-</li>
-<li>
-<p>Затем я выбираю модель. Открой список моделей и найди Qwen Image 2512 в Official Models — «официальные модели». Скачай её и связанные файлы, которые предложит приложение. Для первого знакомства я начинаю с облегчённого варианта, а не с самого большого файла. Выбирай именно 2512: настройки и лицензия других выпусков могут отличаться.</p>
-</li>
-<li>
-<p>Теперь я делаю небольшой пробный кадр. Выбери Text to Image — «из текста в изображение», вертикальный формат 9:16 и небольшой размер из предложенных программой и одну картинку за запуск. Остальные параметры оставь рекомендованными для выбранной модели. В поле Prompt — «описание» — вставь текст ниже и нажми Generate — «создать».</p>
-<p class="prompt-jump">Для этой пробы я <a href="#image">копирую описание сцены из следующего шага ↓</a>.</p>
-</li>
-<li>
-<p>Я сохраняю удачный результат в PNG. Открой готовую картинку и используй меню сохранения или экспорта изображения. Назови файл <code>first-frame.png</code> и положи в отдельную папку проекта. Закрой Draw Things перед генерацией видео, чтобы освободить память.</p>
-</li>
-<li>
-<p>Теперь я устанавливаю LTX Desktop. Открой <a href="https://github.com/Lightricks/LTX-Desktop/releases/latest" rel="noopener noreferrer" target="_blank">официальный выпуск на GitHub</a>, раскрой Assets — «файлы выпуска» — и скачай <code>LTX-Desktop-arm64.dmg</code>. Открой DMG, перенеси приложение в Applications — «Программы» — и запусти его. Архив Source code для этого способа не нужен.</p>
-</li>
-<li>
-<p>На экране Setup — «первоначальная настройка» — я вхожу в Hugging Face и подтверждаю условия доступа к <a href="https://huggingface.co/Lightricks/LTX-2.5" rel="noopener noreferrer" target="_blank">LTX-2.5</a>. Затем скачиваю LTX 2.5 Fast. Для полностью локальной работы в Settings → Models — «Настройки → Модели» — загружаю Local Text Encoder, который переводит описание в понятный модели вид. В Settings → General → Text encoding выбираю этот локальный вариант. Дополнительные API-ключи для такого режима не требуются.</p>
-</li>
-<li>
-<p>На главной странице я открываю Workflows → Image to Video — «из картинки в видео». В Start Frame — «первый кадр» — добавляю <code>first-frame.png</code>. Выбираю Model: LTX 2.5 Fast; Resolution: 540p; Duration: 4 seconds; Frame rate: 24 fps; Aspect ratio: Auto. Это параметры первого короткого теста. Если приложение делает пункт недоступным, выбери меньший размер или длительность из предложенных.</p>
-<p class="prompt-jump">Затем я <a href="#motion">копирую описание движения из шага про видео ↓</a>.</p>
-</li>
-<li>
-<p>Перед запуском я выбираю удобную папку сохранения в Settings → General → Assets folder. Нажми Generate — «создать» — и дождись завершения. Открой результат в Assets — «мои материалы», проверь движение и звук. Готовый MP4 можно забрать из выбранной папки; сохрани отдельную копию как <code>first-video.mp4</code>. Первый результат готов — дальше меняй только один параметр за раз.</p>
-</li>
-</ol>
-<details class="inline-detail">
-<summary>Приложение установилось, но локальное видео недоступно</summary>
-<p>Я сначала проверяю меню Apple → «Об этом Mac»: версию macOS, процессор и объём памяти. Запуск самого LTX Desktop ещё не означает, что компьютер подходит для локальной генерации. На macOS 14/15 локальное видео в актуальном Desktop недоступно. Для Intel Mac и небольшого объёма памяти лучше выбрать облачный маршрут. Для Qwen-2512 точный расход памяти зависит от скачанного варианта модели и размера картинки.</p>
-</details>
-<p class="inline-sources">Источники: <a href="https://drawthings.ai/downloads/" rel="noopener noreferrer" target="_blank">поддержка Qwen Image 2512 в Draw Things</a>; <a href="https://github.com/Lightricks/LTX-Desktop" rel="noopener noreferrer" target="_blank">установка и требования LTX Desktop</a>; <a href="https://github.com/Lightricks/LTX-Desktop/blob/main/docs/tools-and-options.md" rel="noopener noreferrer" target="_blank">параметры генерации LTX Desktop</a>.</p>
-</div>
-</div><div data-route-content="windows" hidden=""><div>
-<h3>На Windows: Qwen и LTX в одном интерфейсе</h3>
-<p>Здесь я использую ComfyUI — программу, в которой можно открыть готовую схему генерации и менять описание, картинку и настройки. Для стандартного локального пути LTX-2.5 разработчик указывает NVIDIA с 32 ГБ видеопамяти или больше, 32 ГБ оперативной памяти и от 100 ГБ места под LTX. Под Qwen и результаты нужен дополнительный запас. Способы для меньшего объёма памяти существуют, но у них другие ограничения; этот маршрут не обещает работу на любой видеокарте.</p>
-<ol class="route-actions">
-<li>
-<p>Сначала я устанавливаю <a href="https://www.comfy.org/download" rel="noopener noreferrer" target="_blank">Comfy Desktop с официального сайта</a>. Запусти установщик для Windows. На первом экране проверь найденную NVIDIA, выбранную папку и свободное место, затем нажми Install — «установить». Выбирай локальную сборку на этом компьютере. Comfy Cloud — отдельный облачный режим.</p>
-</li>
-<li>
-<p>Когда установка закончится, я нажимаю Open ComfyUI — «открыть ComfyUI». В Templates — «шаблоны» — ищу Qwen-Image-2512 и открываю Text to Image — «из текста в картинку». Готовые соединения на экране оставляю как есть.</p>
-</li>
-<li>
-<p>Я скачиваю файлы, перечисленные в шаблоне. Для обычного варианта нужны модель Qwen-2512, текстовый кодировщик и VAE — компонент, который превращает результат расчёта в картинку. Если загрузка не предлагается автоматически, открой <a href="https://docs.comfy.org/tutorials/image/qwen/qwen-image-2512" rel="noopener noreferrer" target="_blank">официальный список файлов и папок</a>. Для первого теста используй рекомендованный FP8-вариант; после загрузки обнови список моделей или перезапусти ComfyUI.</p>
-</li>
-<li>
-<p>Теперь я создаю первый кадр. Оставь стандартные настройки обычного шаблона, выбери одну картинку и вставь описание ниже. Нажми Run — «запустить». Готовый PNG сохраняется в папке <code>ComfyUI/output</code>; его также можно сохранить из предпросмотра. Скопируй удачный кадр в папку проекта под именем <code>first-frame.png</code>.</p>
-<p class="prompt-jump">Для этой пробы я <a href="#image">копирую описание сцены из следующего шага ↓</a>.</p>
-</li>
-<li>
-<p>Перед видео я вхожу в Hugging Face и открываю <a href="https://huggingface.co/Lightricks/LTX-2.5" rel="noopener noreferrer" target="_blank">страницу LTX-2.5</a>. Подтверди условия доступа и дождись, пока файлы станут доступны твоему аккаунту. Без этого скачивание модели может завершаться ошибкой 401 или 403.</p>
-</li>
-<li>
-<p>В Templates я нахожу LTX-2.5 и выбираю Image-to-Video — «из картинки в видео», шаблон <code>video_ltx2_5_i2v</code>. В Workflow Overview — «обзор схемы» — нажимаю Download all — «скачать всё необходимое». Если не хватает расширения LTXVideo, открой Manager — «менеджер», найди ComfyUI-LTXVideo, нажми Install и перезапусти ComfyUI. При недоступной автозагрузке скачай файлы через свой аккаунт Hugging Face и разложи по <a href="https://docs.ltx.io/open-source-model/integration-tools/comfy-ui/" rel="noopener noreferrer" target="_blank">папкам из официальной таблицы</a>.</p>
-</li>
-<li>
-<p>В LoadImage — «загрузить изображение» — я добавляю <code>first-frame.png</code>. Для первого теста оставляю короткую длительность: 97 кадров при 24 fps — примерно четыре секунды — и базовый размер 768 × 512. Шаблон затем увеличит изображение вдвое. Лучше брать первый кадр с таким же соотношением сторон. В описание вставляю движение, которое хочу увидеть.</p>
-<p class="prompt-jump">Затем я <a href="#motion">копирую описание движения из шага про видео ↓</a>.</p>
-</li>
-<li>
-<p>Я нажимаю Run, дожидаюсь окончания и смотрю MP4 в предпросмотре. Файл лежит в <code>ComfyUI/output</code>. Сохрани его копию в папку проекта. Если движение получилось, следующую попытку можно сделать вертикальной или длиннее: стороны кадра в этом шаблоне должны делиться на 32, число кадров — соответствовать формуле <code>1 + 8 × целое число</code>.</p>
-</li>
-</ol>
-<details class="inline-detail">
-<summary>Не хватает видеопамяти или в схеме красные блоки</summary>
-<p>При Out of memory — «недостаточно памяти» — я уменьшаю разрешение и число кадров. У LTX есть официальный облегчённый комплект Lower-VRAM model files: INT8 ConvRot-модель, совместимый текстовый кодировщик и облегчённый видеодекодер. Они выбираются вместе по инструкции LTX. Красные отсутствующие блоки обычно требуют обновить ComfyUI или установить нужное расширение; скачивание случайных моделей другой версии это не исправит.</p>
-</details>
-<p class="inline-sources">Источники: <a href="https://docs.comfy.org/tutorials/image/qwen/qwen-image-2512" rel="noopener noreferrer" target="_blank">Qwen-Image-2512 в ComfyUI</a>; <a href="https://docs.ltx.io/open-source-model/getting-started/system-requirements/" rel="noopener noreferrer" target="_blank">требования LTX-2.5</a>; <a href="https://docs.ltx.io/open-source-model/usage-guides/image-to-video" rel="noopener noreferrer" target="_blank">официальная инструкция Image-to-Video</a>.</p>
-</div>
-</div><div data-route-content="cloud" hidden=""><h3>Я выбрал облачный запуск.</h3><p>Ниже — отдельная инструкция от входа в аккаунт до сохранения готового видео. Я сначала получаю доступ к модели, потом включаю платную машину.</p><a class="button button-secondary" href="#cloud">Открыть все шаги для облака ↗</a></div></div><details class="inline-detail app-screenshot" data-route-content="mac"><summary>Посмотреть, как выглядит LTX Desktop <span aria-hidden="true">+</span></summary><figure><a href="./assets/ltx-desktop.webp" rel="noopener" target="_blank"><img alt="Главный экран LTX Desktop с инструментами создания видео" height="1200" loading="lazy" src="./assets/ltx-desktop.webp" width="1920"/></a><figcaption>Главный экран LTX Desktop. Скриншот <a href="https://github.com/Lightricks/LTX-Desktop" rel="noopener noreferrer" target="_blank">разработчика</a>; нажми, чтобы рассмотреть.</figcaption></figure></details>
-<div class="note"><span aria-hidden="true">✦</span><p><b>Мой совет.</b> Под первый проект создаю одну папку: картинки, видео, звук и готовый ролик. Потом не приходится искать файлы по всему компьютеру.</p></div>
-<label class="complete-step"><input data-step="prepare" type="checkbox"/><span aria-hidden="true" class="check-box"></span><span>Студия готова — иду дальше</span><span aria-hidden="true" class="complete-arrow">→</span></label>
-</section>
-<section aria-labelledby="image-title" class="lesson" id="image">
-<div class="lesson-heading"><span class="step-number">02</span><div><p class="eyebrow">СНАЧАЛА ОДИН ХОРОШИЙ КАДР</p><h2 id="image-title">Создаю картинку.</h2></div></div>
-<p class="lead">Для первого раза я беру простую сцену: один герой, одно место, понятное настроение. Так легче управлять результатом.</p>
-<div class="prompt-card"><div class="prompt-card-top"><span><i class="status-dot"></i> МОЁ ОПИСАНИЕ СЦЕНЫ</span><button class="copy-button" data-copy="image-prompt" type="button"><span aria-hidden="true">▢</span> Скопировать</button></div><p id="image-prompt">Молодая девушка стоит у окна уютной кофейни. За окном идёт дождь. Она держит чашку двумя руками и слегка улыбается. Крупный план, мягкий свет, выразительные глаза. Качественная трёхмерная мультяшная анимация. Вертикальный кадр. Без надписей и логотипов.</p><div class="prompt-footer"><span>ГЕРОЙ</span><span>МЕСТО</span><span>ДЕЙСТВИЕ</span><span>НАСТРОЕНИЕ</span></div></div><details class="inline-detail english-prompt"><summary>Тот же запрос на английском <span aria-hidden="true">+</span></summary><div><p>Если программе легче понять английский, я использую этот вариант.</p><p id="image-prompt-en">A close-up of a charming young woman in a high-quality 3D animated film. She stands by the window of a cozy cafe, holding a cup with both hands and smiling gently. Rain falls outside. Expressive eyes, soft cinematic lighting, natural skin tones, detailed face, shallow depth of field. Vertical composition. No text, no watermark.</p><button class="copy-button" data-copy="image-prompt-en" type="button">Скопировать английский вариант</button></div></details>
-<div class="three-tips"><div><span>01</span><h4>Описываю конкретно</h4><p>Кто в кадре? Где он? Что делает? Какой свет?</p></div><div><span>02</span><h4>Меняю по одному</h4><p>Сначала героя, потом одежду или место. Так вижу, что помогло.</p></div><div><span>03</span><h4>Сохраняю удачное</h4><p>Оставляю исходную картинку и описание рядом с ней.</p></div></div>
-<details class="inline-detail"><summary>Что такое промпт? <span aria-hidden="true">+</span></summary><p>Это обычное описание того, что я хочу получить. Его можно написать самому или начать с моего примера. Чем яснее задача, тем легче оценить результат.</p></details>
-<label class="complete-step"><input data-step="image" type="checkbox"/><span aria-hidden="true" class="check-box"></span><span>Моя первая картинка готова</span><span aria-hidden="true" class="complete-arrow">→</span></label>
-</section>
-<section aria-labelledby="motion-title" class="lesson" id="motion">
-<div class="lesson-heading"><span class="step-number">03</span><div><p class="eyebrow">ТЕПЕРЬ ДОБАВЛЯЮ ЖИЗНЬ</p><h2 id="motion-title">Картинка становится<br/><span class="pink-text">видео.</span></h2></div></div>
-<p class="lead">Загружаю готовый кадр в LTX. Теперь описываю движение: что делает герой и как двигается камера.</p>
-<div class="motion-recipe"><div><span class="recipe-icon">▧</span><b>Моя картинка</b><small>Загружаю исходный кадр</small></div><span class="recipe-plus">+</span><div><span class="recipe-icon">≋</span><b>Одно движение</b><small>Пишу, что происходит</small></div><span class="recipe-plus">=</span><div><span class="recipe-icon pink-text">▷</span><b>Первый фрагмент</b><small>Сохраняю видео</small></div></div>
-<div class="prompt-card"><div class="prompt-card-top"><span><i class="status-dot"></i> МОЁ ОПИСАНИЕ ДВИЖЕНИЯ</span><button class="copy-button" data-copy="motion-prompt" type="button"><span aria-hidden="true">▢</span> Скопировать</button></div><p id="motion-prompt">Девушка медленно переводит взгляд с окна на чашку и мягко улыбается. Её движения спокойные и естественные. Камера плавно приближается. За окном продолжается дождь. Сохрани внешность героини, её одежду и обстановку исходной картинки.</p></div><details class="inline-detail english-prompt"><summary>Тот же запрос на английском <span aria-hidden="true">+</span></summary><div><p>Если программе легче понять английский, я использую этот вариант.</p><p id="motion-prompt-en">The woman slowly looks from the window down to the cup in her hands and smiles gently. Calm, natural movement and subtle facial expression. The camera makes a slow push-in. Rain continues outside. Preserve the character, clothing and cafe from the source image. Quiet rain ambience, no speech, no music.</p><button class="copy-button" data-copy="motion-prompt-en" type="button">Скопировать английский вариант</button></div></details>
-<div class="instruction-card" data-content="generation-settings"><h3>С чего я начинаю настройки</h3><div data-route-content="mac"><ul class="clean-list"><li><b>Модель:</b> LTX 2.5 Fast, локальный режим.</li><li><b>Размер:</b> 540p. <b>Длительность:</b> 4 секунды. <b>Частота:</b> 24 кадра в секунду.</li><li><b>Форма кадра:</b> Auto — подстраивается под загруженную картинку. Для вертикального ролика беру вертикальный первый кадр.</li></ul></div><div data-route-content="windows cloud" hidden=""><ul class="clean-list"><li><b>Шаблон:</b> LTX-2.5 → Image-to-Video.</li><li><b>Первая проверка официального шаблона:</b> 768 × 512, 97 кадров, 24 кадра в секунду — примерно четыре секунды.</li><li>В этом шаблоне итоговый размер увеличивается вдвое. После первой удачной пробы выбираю вертикальный кадр; обе стороны должны делиться на 32.</li></ul></div><p class="settings-note">Я меняю по одной настройке. Значения из другой версии программы могут не подойти: ориентируюсь на выбранный здесь шаблон.</p></div>
-<div class="note note-cyan"><span aria-hidden="true">↗</span><p><b>Сначала простое движение.</b> Я не прошу героя одновременно бежать, оборачиваться, говорить и менять одежду. Одну удачную сцену проще продолжить.</p></div>
-<label class="complete-step"><input data-step="motion" type="checkbox"/><span aria-hidden="true" class="check-box"></span><span>Картинка ожила — получилось!</span><span aria-hidden="true" class="complete-arrow">→</span></label>
-</section>
-<section aria-labelledby="story-title" class="lesson" id="story">
-<div class="lesson-heading"><span class="step-number">04</span><div><p class="eyebrow">СОБИРАЮ ВСЁ ВМЕСТЕ</p><h2 id="story-title">Получается история.</h2></div></div>
-<p class="lead">Мультфильм я собираю из нескольких отдельных сцен. Для начала хватает маленького события и понятного финала.</p>
-<div class="story-board"><article><span>НАЧАЛО</span><b>Она ждёт.</b><p>Героиня у окна. Чашка в руках, дождь за стеклом.</p></article><article><span>СОБЫТИЕ</span><b>Замечает его.</b><p>Меняется взгляд. Небольшая пауза перед улыбкой.</p></article><article><span>ФИНАЛ</span><b>Они встречаются.</b><p>Ответная улыбка и последний тёплый кадр.</p></article></div>
-<p>Я сохраняю удачное изображение героя как образец для следующих сцен. Проверяю лицо, одежду и окружение. Если что-то изменилось, исправляю кадр до анимации.</p>
-<p>Затем ставлю фрагменты друг за другом в видеоредакторе, обрезаю лишнее и добавляю подходящий звук. Музыку выбираю с разрешением на нужное мне использование.</p>
-<div class="note"><span aria-hidden="true">✦</span><p><b>Моя цель на первый раз — закончить.</b> Один небольшой готовый ролик даёт больше понимания, чем десятки незаконченных попыток.</p></div>
-<label class="complete-step"><input data-step="story" type="checkbox"/><span aria-hidden="true" class="check-box"></span><span>Я собрал свою первую историю</span><span aria-hidden="true" class="complete-arrow">✓</span></label>
-</section>
-<section aria-labelledby="cloud-title" class="lesson cloud-lesson" id="cloud">
-<p class="eyebrow"><span class="status-dot"></span> ЕСЛИ МОЙ КОМПЬЮТЕР НЕ СПРАВЛЯЕТСЯ</p><h2 id="cloud-title">Та же идея.<br/><span class="cyan-text">Другой компьютер.</span></h2>
-<p class="lead">«Взять код с GitHub и запустить в облаке» звучит сложно. Я объясню, что за этим стоит.</p>
-<div class="cloud-explainer"><div><span class="cloud-item-num">01</span><h3>GitHub хранит программу.</h3><p>Там лежат её файлы и инструкция. Сам по себе открытый репозиторий не создаёт видео.</p></div><div><span class="cloud-item-num">02</span><h3>Компьютер выполняет работу.</h3><p>Локально это мой компьютер. В облаке — мощная машина, которую я использую через интернет.</p></div><div><span class="cloud-item-num">03</span><h3>Я управляю через браузер.</h3><p>Загружаю картинку, меняю настройки и забираю готовое видео. Основная нагрузка остаётся в облаке.</p></div></div>
-<div class="cloud-fact"><span aria-hidden="true">↗</span><p><b>Бесплатная программа ≠ бесплатный компьютер.</b> При аренде я плачу по правилам выбранного сервиса. Работающая машина может стоить денег и тогда, когда ничего не генерирует.</p></div>
-<div class="instruction-card" data-content="cloud-instructions"><div>
-<h3>В облаке: когда компьютер слабый или хочется разгрузить его</h3>
-<p>Здесь я запускаю программы на удалённом компьютере с мощной видеокартой. На своём устройстве открываю только браузер. Код и модели доступны для самостоятельного запуска, но аренда видеокарты и хранение файлов оплачиваются. GitHub хранит код; Сама эта статья открывается на моём сайте Digital Skill. Для самой генерации я использую отдельный GPU-сервер.</p>
-<ol class="route-actions">
-<li>
-<p>Сначала я получаю доступ к LTX, ещё до оплаты сервера. Создай аккаунт Hugging Face и открой <a href="https://huggingface.co/Lightricks/LTX-2.5" rel="noopener noreferrer" target="_blank">Lightricks/LTX-2.5</a>. Прочитай условия и подтверди доступ. Продолжай, когда файлы доступны аккаунту. Для картинки в этой инструкции используется <a href="https://huggingface.co/Qwen/Qwen-Image-2512" rel="noopener noreferrer" target="_blank">Qwen-Image-2512</a>.</p>
-</li>
-<li>
-<p>Теперь я открываю <a href="https://console.runpod.io/hub/template/wgd3p4n4o6" rel="noopener noreferrer" target="_blank">официальный шаблон ComfyUI на RunPod</a> и вхожу в аккаунт RunPod. Шаблон — это уже подготовленный набор программ. Он избавляет от ручной установки Linux и сборки ComfyUI. До запуска проверь способ оплаты и цену выбранной конфигурации.</p>
-</li>
-<li>
-<p>Для первого теста я выбираю видеокарту с запасом памяти. В инструкции RunPod для LTX-2.5 рекомендован уровень L40S с 48 ГБ; для полного BF16-комплекта лучше ориентироваться на 80 ГБ. На 48 ГБ я использую облегчённые файлы LTX из официального раздела Lower-VRAM, описанного ниже. Скорость и возможность длинных роликов зависят от выбранной схемы — один размер видеопамяти не гарантирует любые настройки.</p>
-</li>
-<li>
-<p>Я задаю место для программ и моделей: Container disk — «системный диск» — от 50 ГБ, а под модели и результаты планирую 200 ГБ в Network volume — «сохраняемом диске», подключённом как <code>/workspace</code>. Проверь итоговую цену перед Deploy — «запустить». Такой диск позволяет не скачивать модели заново, но оплачивается и после выключения видеокарты.</p>
-</li>
-<li>
-<p>После Deploy я жду статус Running — «работает». Открываю Connect — «подключиться» — и сервис на порту 8188: появится ComfyUI. Обнови ComfyUI через доступное меню обновления и перезапусти его, если шаблон требует новую версию. Оплата идёт, пока Pod работает: подготовка, скачивание и ожидание тоже входят в это время.</p>
-</li>
-<li>
-<p>Дальше я разрешаю облачному компьютеру скачивать LTX от моего имени. Открой терминал Pod и выполни команды ниже. При входе выбери авторизацию через браузер либо вставку токена своего аккаунта Hugging Face. Для токена достаточно права чтения нужных моделей. Вставлять его в статью, публичную ссылку или GitHub не нужно.</p>
-<button class="copy-button command-copy" data-copy="hf-login-command" type="button">Скопировать команды</button><pre id="hf-login-command"><code>python -m pip install -U huggingface_hub
-hf auth login</code></pre>
-<p>Если первая команда использует другое окружение, чем ComfyUI, воспользуйся терминалом Python-окружения самого шаблона. Инструкция <a href="https://huggingface.co/docs/huggingface_hub/guides/cli" rel="noopener noreferrer" target="_blank">Hugging Face CLI</a> показывает оба способа входа. Ошибка 401/403 обычно означает, что доступ к модели ещё не подтверждён или вход выполнен не тем аккаунтом.</p>
-</li>
-<li>
-<p>Сначала я делаю картинку. В Templates — «шаблоны» — найди Qwen-Image-2512, открой обычный Text to Image и скачай файлы, которые ему нужны. Используй рекомендованный FP8-вариант и стандартные настройки. Вставь описание, нажми Run — «запустить» — и сохрани готовую картинку как <code>first-frame.png</code>. Точный список файлов есть в <a href="https://docs.comfy.org/tutorials/image/qwen/qwen-image-2512" rel="noopener noreferrer" target="_blank">официальной инструкции Qwen</a>.</p>
-<p class="prompt-jump">Для этой пробы я <a href="#image">копирую описание сцены из следующего шага ↓</a>.</p>
-</li>
-<li>
-<p>Теперь я открываю Templates → LTX-2.5 → Image-to-Video, шаблон <code>video_ltx2_5_i2v</code>. Для полного комплекта в Workflow Overview — «обзор схемы» — есть Download all. Для выбранного облегчённого пути открой <a href="https://docs.ltx.io/open-source-model/integration-tools/comfy-ui/" rel="noopener noreferrer" target="_blank">Lower-VRAM model files в инструкции LTX</a>: скачай три совместимых файла из таблицы и выбери их в загрузчиках модели, текста и видео. Остальные компоненты оставь от того же шаблона LTX-2.5. Не скачивай одновременно все варианты точности.</p>
-<details class="inline-detail">
-<summary>Какие три файла нужны для облегчённого LTX-2.5</summary>
-<ol>
-<li><code>ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors</code> — в <code>ComfyUI/models/diffusion_models</code>; выбери его в загрузчике основной модели.</li>
-<li><code>gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors</code> — в <code>ComfyUI/models/text_encoders</code>; выбери его в загрузчике текстового кодировщика.</li>
-<li><code>ltx-2.5-video-vae-conv-bf16.safetensors</code> — в <code>ComfyUI/models/vae</code>; выбери его в загрузчике видеодекодера.</li>
-</ol>
-<p>Эти файлы заменяют три соответствующих BF16-компонента. Аудиодекодер, увеличитель разрешения и другие файлы выбранного шаблона по-прежнему нужны. Скачивай их по ссылкам официальной таблицы. Этот INT8-комплект предназначен для ComfyUI.</p>
-</details>
-<p>В LoadImage — «загрузить изображение» — добавь <code>first-frame.png</code>. Начни с 97 кадров, 24 fps и базового размера 768 × 512. Это примерно четыре секунды; итоговые размеры в этой схеме увеличиваются вдвое. В промпте опиши движение, затем нажми Run.</p>
-<p class="prompt-jump">Затем я <a href="#motion">копирую описание движения из шага про видео ↓</a>.</p>
-</li>
-<li>
-<p>Я забираю результат до выключения сервера. Скачай PNG и готовый MP4 из предпросмотра ComfyUI. Копии лежат в <code>/workspace/ComfyUI/output</code> в описанном RunPod-шаблоне. Проверь, что видео действительно открывается на твоём устройстве. Если хочешь повторить настройки, сохрани и сам workflow — схему генерации.</p>
-</li>
-<li>
-<p>В конце я проверяю расходы. В списке Pods нажми Stop — «остановить»: аренда видеокарты прекратится, но сохранённый диск останется платным. Если эксперимент закончен и файлы уже скачаны, выбери Terminate — «удалить Pod». Затем отдельно открой Storage / Network volumes и удали созданный для этого урока диск, если он больше не нужен: это сотрёт хранящиеся на нём модели и результаты. Проверь, что не осталось работающих Pods и ненужных платных volumes. Простое закрытие браузера сервер не выключает.</p>
-</li>
-</ol>
-<p>Так выглядит запуск кода из GitHub в облаке: готовый шаблон устанавливает программу на удалённую машину, файлы моделей загружаются туда же, а вычисления выполняет арендованная видеокарта. Сама кнопка Download ZIP на GitHub ничего не генерирует.</p>
-<p class="inline-sources">Источники: <a href="https://www.runpod.io/blog/ltx-2-5-the-open-weights-world-model-built-for-speed-and-how-to-run-it-on-runpod" rel="noopener noreferrer" target="_blank">инструкция RunPod для LTX-2.5</a>; <a href="https://docs.runpod.io/pods/pricing" rel="noopener noreferrer" target="_blank">оплата GPU и хранения</a>; <a href="https://docs.runpod.io/pods/manage-pods" rel="noopener noreferrer" target="_blank">остановка и удаление Pod</a>.</p>
-</div>
-</div>
-<details class="inline-detail"><summary>А эта страница тоже работает в облаке? <span aria-hidden="true">+</span></summary><p>Да: ты открываешь её по ссылке с любого устройства. Её исходники я храню на GitHub, а саму страницу показываю на домене Digital Skill. Для такой инструкции достаточно обычного хостинга. Для создания нейросетевого видео нужен отдельный компьютер с подходящей видеокартой — публикация страницы его не запускает.</p></details>
-</section>
-<section aria-labelledby="help-title" class="lesson" id="help">
-<p class="eyebrow">ЕСЛИ ЧТО-ТО ПОШЛО НЕ ТАК</p><h2 id="help-title">Разберёмся спокойно.</h2>
-<div class="faq-list"><details><summary>Компьютер пишет, что не хватает памяти <span aria-hidden="true">+</span></summary><div><p>Я закрываю лишние программы и уменьшаю размер или длительность первой пробы. Затем проверяю, подходит ли выбранная модель моему компьютеру. Если нет — выбираю облегчённый вариант по официальной инструкции или перехожу в облако.</p></div></details><details><summary>Видео создаётся очень долго <span aria-hidden="true">+</span></summary><div><p>Время зависит от компьютера, модели и настроек. Сначала я проверяю короткий фрагмент с умеренным разрешением. Не сравниваю свой ноутбук с демонстрацией на дорогой видеокарте.</p></div></details><details><summary>У героя меняется лицо или одежда <span aria-hidden="true">+</span></summary><div><p>Я возвращаюсь к исходной картинке и упрощаю движение. Для новой сцены использую тот же образец героя. Согласованность между кадрами всё равно приходится проверять самому.</p></div></details><details><summary>Я скачал ZIP с GitHub, но ничего не запускается <span aria-hidden="true">+</span></summary><div><p>В архиве могут быть только исходные файлы программы. Иногда отдельно нужны установка, дополнительные компоненты и сама модель. Я начинаю с раздела установки в официальном проекте, а не пытаюсь открывать случайные файлы.</p></div></details><details><summary>Можно ли сделать всё на телефоне? <span aria-hidden="true">+</span></summary><div><p>Через облачный интерфейс можно управлять генерацией из браузера, если этот интерфейс удобен на телефоне. Само видео в таком случае создаёт облачный компьютер. Для длинного монтажа и работы с файлами мне удобнее большой экран.</p></div></details><details><summary>Это полностью бесплатно? <span aria-hidden="true">+</span></summary><div><p>При локальном запуске мне не нужно покупать у сервиса каждую генерацию. Но нужен подходящий компьютер, место на диске и время. В облаке отдельно оплачиваются выбранные услуги; условия и ограничения нужно смотреть у поставщика.</p></div></details><details><summary>При скачивании модели появилась ошибка 401 или 403 <span aria-hidden="true">+</span></summary><div><p>Я открываю страницу LTX на Hugging Face и проверяю, что принял условия и получил доступ. Затем вхожу тем же аккаунтом в программу или облачный компьютер. Скачивание через другой аккаунт доступ не получит.</p></div></details><details><summary>Я остановил облако, а деньги всё ещё списываются <span aria-hidden="true">+</span></summary><div><p>Проверяю сохранённые диски: они оплачиваются отдельно от видеокарты. Сначала скачиваю нужные результаты и убеждаюсь, что они открываются. Потом удаляю только ненужные ресурсы этого эксперимента.</p></div></details></div>
-</section>
-<section aria-labelledby="materials-title" class="materials-section" id="materials"><div aria-hidden="true" class="materials-orb">✦</div><p class="eyebrow">ЧТОБЫ НЕ ПОТЕРЯТЬ</p><h2 id="materials-title">Теперь — твоя очередь.</h2><p>Сохрани мои описания сцены и движения. Начни с них, а потом придумай свою историю.</p><div class="materials-actions"><button class="button button-primary" id="download-materials" type="button">Скачать промпты <span aria-hidden="true">↓</span></button><button class="button button-secondary" id="share-guide" type="button">Скопировать ссылку <span aria-hidden="true">↗</span></button></div><div class="channel-cta" id="channel-cta"><span>Больше экспериментов, понятных инструкций и моих работ</span><a class="text-link" href="https://t.me/online_ekc" id="channel-link" rel="noopener noreferrer" target="_blank">В канал «Онлайн эксперименты» ↗</a></div></section>
-<section aria-labelledby="sources-title" class="sources-section"><h3 id="sources-title">Где я проверяю информацию</h3><p>Ссылки и требования сверены с документацией 8 декабря 2026 года. Перед скачиванием я проверяю выбранную версию: программы, требования и условия использования моделей меняются.</p><div class="source-links"><a href="https://huggingface.co/Qwen/Qwen-Image-2512" rel="noopener noreferrer" target="_blank">Qwen-Image-2512 ↗</a><a href="https://drawthings.ai/downloads/" rel="noopener noreferrer" target="_blank">Draw Things для Mac ↗</a><a href="https://github.com/Lightricks/LTX-Desktop" rel="noopener noreferrer" target="_blank">LTX Desktop ↗</a><a href="https://docs.comfy.org/tutorials/image/qwen/qwen-image-2512" rel="noopener noreferrer" target="_blank">Qwen в ComfyUI ↗</a><a href="https://docs.ltx.io/open-source-model/integration-tools/comfy-ui/" rel="noopener noreferrer" target="_blank">LTX в ComfyUI ↗</a><a href="https://www.runpod.io/blog/ltx-2-5-the-open-weights-world-model-built-for-speed-and-how-to-run-it-on-runpod" rel="noopener noreferrer" target="_blank">Облачный запуск LTX ↗</a><a href="https://docs.runpod.io/pods/pricing" rel="noopener noreferrer" target="_blank">Как считается оплата облака ↗</a><a href="https://docs.runpod.io/pods/manage-pods" rel="noopener noreferrer" target="_blank">Как выключить облако ↗</a></div></section>
-</div>
-</div>
-</main>
-<footer class="footer page-width"><a class="brand footer-brand" href="#top"><span>Digital<span class="brand-pink">Skill</span></span></a><span>ОТ ПЕРВОЙ ИДЕИ — К СВОЕЙ ИСТОРИИ.</span><a href="#top">К началу ↑</a></footer>
-<nav aria-label="Быстрая навигация" class="mobile-nav"><a href="#examples"><span aria-hidden="true">▷</span> Примеры</a><a href="#route"><span aria-hidden="true">⌘</span> Мой путь</a><a href="#guide"><span aria-hidden="true">☷</span> Шаги</a><a href="#materials"><span aria-hidden="true">↓</span> Забрать</a></nav>
-<div aria-live="polite" class="toast" id="toast" role="status"></div>
-<dialog aria-labelledby="video-dialog-title" class="video-dialog" id="video-dialog"><div class="dialog-header"><h2 id="video-dialog-title">Пример видео</h2><button aria-label="Закрыть видео" id="close-video" type="button">×</button></div><div class="video-player" id="video-player"></div><a id="video-source-link" rel="noopener noreferrer" target="_blank">Открыть источник ↗</a></dialog>
+  <a class="skip-link" href="#tasks">Перейти к заданиям</a>
+  <header class="header">
+    <a class="brand" href="#top" aria-label="Digital Skill, к началу">Digital<span>Skill</span><i aria-hidden="true"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></i></a>
+    <nav aria-label="Основная навигация"><a class="header-tasks" href="#tasks">Три задания</a><a class="header-telegram" href="https://t.me/online_ekc" target="_blank" rel="noopener noreferrer">Мой Telegram <span aria-hidden="true"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span></a></nav>
+  </header>
+
+  <main id="top">
+    <section class="hero page-width" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> Я попробовал — теперь твоя очередь</p>
+        <h1 id="page-title">Своя нейростудия.<br><span>От идеи до готового ролика.</span></h1>
+        <p class="hero-intro" id="hero-subtitle">Я создаю картинки и мультики на компьютере — и покажу, с каких трёх заданий начать.</p>
+        <div class="hero-actions"><a class="button button-primary" href="#tasks">Перейти к заданиям <span aria-hidden="true"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></span></a><a class="button button-quiet" href="#examples"><span class="play-small" aria-hidden="true"><svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></span> Посмотреть мои видео</a></div>
+        <p class="hero-note" id="hero-note">Для локальной генерации нужен подходящий компьютер. Если он не справляется, можно выбрать облако.</p>
+      </div>
+      <div class="hero-visual" aria-label="Кадры из трёх моих анимационных историй">
+        <div class="hero-glow" aria-hidden="true"></div><div class="hero-ring" aria-hidden="true"></div>
+        <div class="film-frame film-left"><img src="./assets/film-02.jpg" alt="Кадр из моего ролика «Ревность к навигатору»" width="1280" height="720" decoding="async"></div>
+        <div class="film-frame film-right"><img src="./assets/film-03.jpg" alt="Кадр из моего ролика «Берегите друг друга»" width="1280" height="720" decoding="async"></div>
+        <div class="film-frame film-main"><img src="./assets/film-01.jpg" alt="Мультяшные парень и девушка смотрят друг на друга под дождём" width="1280" height="720" fetchpriority="high"><a href="#examples" class="hero-play" aria-label="Посмотреть мои видео"><svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></a><span>И целая история.</span></div>
+        <div class="visual-label"><span aria-hidden="true"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 6.2L21 12l-6.2 2.8L12 21l-2.8-6.2L3 12l6.2-2.8z"/></svg></span> Это мои готовые работы</div>
+      </div>
+    </section>
+
+    <section id="examples" class="examples-section page-width" aria-labelledby="examples-title">
+      <div class="section-heading"><div><p class="eyebrow">Сначала — немного вдохновения</p><h2 id="examples-title">Вот что я создаю.</h2></div><p>Короткие истории, в которых есть эмоции, юмор и жизнь.</p></div>
+      <div class="video-grid" id="video-grid" aria-label="Три моих видео">
+        <article class="video-card"><button class="video-button" type="button" data-video="0" aria-label="Смотреть «А у тебя есть мечта?»"><img src="./assets/film-01.jpg" alt="Парень и девушка под дождём" width="1280" height="720" loading="lazy" decoding="async"><span class="video-category">Романтика</span><span class="video-play" aria-hidden="true"><svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></span></button><div class="video-body"><h3>А у тебя есть мечта?</h3><a class="video-external" href="https://www.youtube.com/shorts/WMkhmypnuVg" target="_blank" rel="noopener noreferrer">Открыть на YouTube <svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a></div></article>
+        <article class="video-card"><button class="video-button" type="button" data-video="1" aria-label="Смотреть «Ревность к навигатору»"><img src="./assets/film-02.jpg" alt="Кадр из анимационной комедии про навигатор" width="1280" height="720" loading="lazy" decoding="async"><span class="video-category">Юмор</span><span class="video-play" aria-hidden="true"><svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></span></button><div class="video-body"><h3>Ревность к навигатору</h3><a class="video-external" href="https://www.youtube.com/shorts/hesmxo2It8Q" target="_blank" rel="noopener noreferrer">Открыть на YouTube <svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a></div></article>
+        <article class="video-card"><button class="video-button" type="button" data-video="2" aria-label="Смотреть «Берегите друг друга»"><img src="./assets/film-03.jpg" alt="Кадр из моего анимационного ролика об отношениях" width="1280" height="720" loading="lazy" decoding="async"><span class="video-category">О чувствах</span><span class="video-play" aria-hidden="true"><svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></span></button><div class="video-body"><h3>Берегите друг друга</h3><a class="video-external" href="https://www.youtube.com/shorts/Eiz9NnIvDRI" target="_blank" rel="noopener noreferrer">Открыть на YouTube <svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a></div></article>
+      </div>
+      <p class="examples-note">Это мои работы с канала @sovpalilove. В них есть генерация и монтаж. Здесь я показываю их для вдохновения.</p>
+    </section>
+
+    <section id="tasks" class="tasks-section page-width" aria-labelledby="tasks-title">
+      <div class="tasks-heading"><p class="eyebrow">Всего три готовых задания</p><h2 id="tasks-title">Я не устанавливаю всё вручную.</h2><p id="introduction-text">Я даю помощнику готовое задание. Копирую текст, вставляю его и разрешаю работать с папкой будущей студии. Дальше прошу сделать первый ролик и объясняю правки обычными словами.</p></div>
+      <div class="access-note" id="where-to-paste"><span aria-hidden="true">i</span><div><h3>Куда я вставляю задания</h3><p id="access-note">Я открываю приложение ChatGPT на компьютере, выбираю Work или Codex и разрешаю доступ к папке студии.</p><p class="access-small">Обычный чат сам программы не устанавливает. Доступность режима зависит от приложения и аккаунта.</p></div></div>
+
+      <div class="task-list">
+        <article class="task-card" id="task-setup" aria-labelledby="title-setup">
+          <div class="task-number" aria-hidden="true">1</div>
+          <div class="task-body"><h3 id="title-setup">Настроить мою студию</h3><p class="task-description" id="description-setup">Даю помощнику задание проверить компьютер, установить подходящие программы и сделать удобный запуск.</p><div class="task-actions"><button id="copy-setup" class="button button-primary copy-button" type="button" data-copy="prompt-setup"><span data-copy-label>Скопировать задание</span><span aria-hidden="true"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H3V3h12v2"/></svg></span></button><span class="paste-hint">Вставляю в тот же чат</span></div></div>
+          <details class="task-details" id="details-setup"><summary>Посмотреть текст задания <span aria-hidden="true">+</span></summary><div class="prompt-box"><p id="prompt-setup">Настрой на моём компьютере простую и устойчивую нейростудию: я хочу создавать картинки с помощью Qwen-Image и оживлять их в LTX. Мне нужен работающий результат с понятным интерфейсом, ярлыком или запуском одной кнопкой и папкой готовых файлов. Выполни доступные действия сам, а не выдавай мне код и список команд вместо установки.
+
+Сначала проверь доступ.
+Убедись, что действительно можешь читать файлы и запускать программы именно на моём компьютере, а не только в отдельной облачной среде. Если такого доступа нет, честно скажи об этом и попроси меня выполнить одно конкретное действие для подключения подходящего помощника. Название действия должно соответствовать реально доступному интерфейсу. Не выдумывай кнопки и не утверждай, что что-то установил. Если подключение в текущей среде невозможно, коротко скажи, какой локальный клиент нужен, и дай его официальную ссылку.
+
+Когда доступ есть, действуй самостоятельно.
+1. Определи систему, модель процессора, видеокарту, объём памяти и свободное место. Проверь, какие программы и модели уже установлены. Не останавливай мои действующие генерации или другие работающие проекты.
+2. Найди актуальные официальные инструкции Qwen, LTX и выбранных приложений. Подбери совместимые версии и настройки под моё реальное устройство. Проверь условия использования именно выбранных весов: мне нужны картинки и ролики, которые я смогу публиковать, в том числе в проектах с монетизацией. Не выбирай автоматически самую новую модель, если её условия этому не подходят. Возможный основной вариант — Qwen-Image-2512 и LTX-2.5, но окончательное решение принимай по совместимости и актуальным официальным условиям.
+3. Если уже есть рабочая студия, используй её возможности и аккуратно дополни недостающее. В остальных случаях установи необходимые программы и модели в отдельную папку и изолированное окружение. Не меняй мои другие проекты, ботов, сайты и их настройки. Не удаляй мои файлы ради освобождения места.
+4. Выбери самый простой надёжный интерфейс. Настрой запуск через понятный ярлык или одну кнопку. Я должен суметь выбрать картинку, написать желаемое действие, запустить генерацию и открыть результат. Не создавай сложную платформу, если готовое приложение решает задачу.
+5. Если компьютер подходит, настрой локальный расчёт. Скачай нужные модели, декодеры и локальный компонент обработки текста. Не подключай платные API скрытно. После установки локальная генерация должна работать без активного диалога с ChatGPT и без его подписки, если выбранные программы не обращаются к внешним платным сервисам.
+6. Найди реальную папку рабочего стола и создай в ней папку «Готовые видео», если её ещё нет. Настрой понятное сохранение результатов туда; исходники и служебные файлы держи отдельно от финальных роликов. Ничего существующего не перезаписывай.
+7. Выполни минимальную проверку: одна небольшая картинка и один очень короткий видеоклип из неё. Проверь, что готовый файл существует, открывается, имеет ненулевую длительность и содержит ожидаемые кадры. Если на этом этапе обнаружится ошибка, исправь её в пределах этой установки и повтори только необходимую проверку.
+8. В конце коротко сообщи: как открыть студию, где лежат результаты, какие функции действительно работают и что проверено. Покажи тестовый результат доступным способом и укажи его полный путь. Интерфейс должен честно показывать доступные возможности: отдельно создание картинки, видео по картинке и видео по тексту, если эти способы поддерживаются. Не объявляй всю заявленную студию готовой, если работает только одна функция; прямо назови работающий режим и недоступную часть. Не называй установку готовой, если соответствующий тест не прошёл.
+
+Если компьютер не подходит для разумной локальной работы:
+Сначала проверь официальный демонстрационный сервис LTX на Hugging Face: https://huggingface.co/spaces/Lightricks/LTX-2.5. Проверь его текущую доступность, опубликованную схему API, условия и бесплатную квоту моего аккаунта. Если этот способ доступен, подключи его к простому интерфейсу студии и настрой сохранение результата в мою папку. Для личного ключа Hugging Face объясни только необходимое действие; храни ключ локально, не помещай его в публичный GitHub. Показывай ожидание в очереди и доступную информацию о лимите. При исчерпании бесплатной квоты остановись: не переключайся на платный сервис автоматически. Не обещай бесконечные генерации или заранее заданное число бесплатных роликов.
+Отдельно проверь, как будет создаваться первая картинка, если мощности не хватает и для Qwen. Подбери реально доступный бесплатный способ создания изображения и проверь его условия для публикации. Если отдельного генератора картинок нет, используй поддерживаемую этим LTX-сервисом генерацию видео по тексту или подходящее готовое изображение из моих материалов. Сначала проверь, какой режим опубликованный API действительно поддерживает. Не блокируй создание первого ролика обязательной локальной установкой Qwen и не выдавай готовое изображение за картинку, созданную Qwen. Если настроено только видео по тексту или по готовому изображению, так и обозначь этот режим; отдельную генерацию картинок не показывай как работающую.
+Если этого способа недостаточно, подбери официальный облачный сервис, API или готовый шаблон для выбранных моделей, доступный моему аккаунту. Проверь актуальную стоимость и реальные условия. Бесплатные пробные кредиты учитывай только после подтверждения их наличия и применимости именно к этому способу запуска; бесплатный ключ или бесплатная обработка текста не означают бесплатное создание видео.
+До любого платного запуска покажи конкретный вариант, цену или понятную оценку стоимости первого теста, что ещё может оплачиваться, и запроси моё согласие на эту сумму. Не арендуй сервер, не пополняй баланс и не покупай подписку без согласия. Если согласие получено, настрой доступный облачный способ в простом интерфейсе, проведи минимальный тест и ясно покажи, где происходят вычисления.
+Если используются арендованные машины, после теста скачай результаты и останови оплату вычислений. Объясни отдельно судьбу платного хранилища; удаление сохранённых данных согласуй, если они ещё нужны. Не оставляй платный сервер включённым без моего ведома.
+
+От меня запрашивай только действительно необходимые входы в аккаунты, доступы и согласие на платные действия. Остальную техническую работу выполни сам.</p></div></details>
+        </article>
+        <article class="task-card" id="task-first-video" aria-labelledby="title-first-video">
+          <div class="task-number" aria-hidden="true">2</div>
+          <div class="task-body"><h3 id="title-first-video">Сделать первый мультик</h3><p class="task-description" id="description-first-video">Прошу создать короткую сцену встречи у кофейни. Помощник готовит кадры, собирает ролик и сохраняет файл.</p><div class="task-actions"><button id="copy-first-video" class="button button-primary copy-button" type="button" data-copy="prompt-first-video"><span data-copy-label>Скопировать задание</span><span aria-hidden="true"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H3V3h12v2"/></svg></span></button><span class="paste-hint">Вставляю в тот же чат</span></div></div>
+          <details class="task-details" id="details-first-video"><summary>Посмотреть текст задания <span aria-hidden="true">+</span></summary><div class="prompt-box"><p id="prompt-first-video">Создай мой первый короткий мультяшный ролик в уже настроенной нейростудии. Выполни доступную работу сам: от подготовки кадров до готового проверенного видеофайла. Не ограничивайся сценарием, промптами или обещанием продолжить.
+
+Сначала проверь, что у тебя есть доступ к моей реальной студии и её файлам. Если доступа нет, честно скажи об этом и попроси одно необходимое действие для подключения. Не утверждай, что генерация идёт, если она не запущена.
+
+Идея ролика:
+У небольшой уютной кофейни встречаются молодой мужчина и молодая женщина. Он протягивает ей стаканчик кофе, она принимает его и улыбается. Они на секунду задерживают взгляд друг на друге. В сцене есть тепло, лёгкое смущение и ощущение начала знакомства.
+
+Требования:
+— Вертикальный формат 9:16, примерно 8–12 секунд.
+— Качественный 3D-мультяшный стиль: объёмные лица и выразительные глаза, мягкий свет, естественные цвета.
+— Крупные и средние планы, простое движение и плавная камера.
+— Сохраняй лица, одежду, стаканчик и окружение последовательными между кадрами.
+— Если в проекте уже есть утверждённые персонажи, используй их референсы. Если нет, подготовь подходящий первый кадр самостоятельно.
+— Для первого результата обойдёмся без диалогов и сложных надписей. Если установленный LTX поддерживает звук, добавь тихую естественную атмосферу улицы и кофейни. Не покупай музыку и не вставляй случайную чужую песню.
+
+Порядок работы:
+1. Проверь установленные модели и используй рабочую конфигурацию из предыдущего этапа. Не переустанавливай студию без обнаруженной причины.
+2. Подготовь короткий план сцены и необходимые изображения через настроенный Qwen, а если выбран облачный путь — через доступный способ из настройки. Если настроенный сервис поддерживает видео по тексту, можно использовать этот режим без отдельной генерации картинки. Если нужен готовый первый кадр, используй подходящее изображение из моих материалов или доступный генератор, проверенный при настройке. Не блокируй работу обязательным локальным Qwen. Не нужно заставлять меня сначала утверждать каждую техническую настройку.
+3. Создай видео через установленный LTX. Если моему компьютеру легче сделать несколько коротких фрагментов, раздели сцену разумно и аккуратно склей результат.
+4. Посмотри доступные кадры и проверь ролик на очевидные сбои: чёрный экран, сломанные лица и руки, резкую смену персонажей, зависший фрагмент, неправильную ориентацию. Исправь существенные проблемы доступными средствами, а не объявляй любой полученный файл готовым.
+5. Сохрани финальный MP4 в папку «Готовые видео» на моём рабочем столе, в новую подпапку «Первая встреча у кофейни». Исходники и настройки сохрани отдельно внутри этой папки. Существующие файлы не перезаписывай.
+6. Проверь существование и воспроизведение финального файла, его длительность и вертикальный формат. В ответе первым покажи результат доступным способом и укажи полный путь на моём компьютере. Кратко напиши только то, что мне нужно знать для следующей правки.
+
+Используй локальные программы или уже разрешённый бесплатный ресурс. Не покупай услуги, не включай платный API и не арендуй облако без отдельного согласия. Если создание возможно только с оплатой, сначала сообщи конкретную причину и стоимость предложенного варианта.</p></div></details>
+        </article>
+        <article class="task-card" id="task-refine" aria-labelledby="title-refine">
+          <div class="task-number" aria-hidden="true">3</div>
+          <div class="task-body"><h3 id="title-refine">Улучшить результат</h3><p class="task-description" id="description-refine">Дописываю своими словами: «Сделай свет мягче» или «Пусть она улыбнётся позже». Оригинал сохраняется, правки — в новой версии.</p><div class="task-actions"><button id="copy-refine" class="button button-primary copy-button" type="button" data-copy="prompt-refine"><span data-copy-label>Скопировать задание</span><span aria-hidden="true"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H3V3h12v2"/></svg></span></button><span class="paste-hint">Вставляю в тот же чат</span></div></div>
+          <details class="task-details" id="details-refine"><summary>Посмотреть текст задания <span aria-hidden="true">+</span></summary><div class="prompt-box"><p id="prompt-refine">Внеси мои правки в последний созданный ролик. Пожелания я напишу обычными словами после этого задания. Если пожелания ещё не добавлены, задай один короткий вопрос: «Что изменить в ролике?»
+
+Когда правки понятны:
+1. Найди исходный проект, последний финальный MP4 и связанные настройки. Используй контекст текущего проекта; не проси повторно присылать то, к чему у тебя уже есть доступ. Если подходящих проектов несколько и нельзя понять, какой нужен, уточни только выбор ролика.
+2. Сохрани оригинал и утверждённые исходники. Подготовь новую версию с понятным именем, например first-video-v02.mp4. Не перезаписывай прежний финал.
+3. Измени то, что я попросил. Сохрани остальных персонажей, общий смысл, стиль и удачные части сцены, если мои пожелания не требуют другого.
+4. Если достаточно монтажа, изменения звука, цвета, скорости или субтитров, сделай правку этим способом. Если нужна повторная генерация, переделай только необходимые фрагменты с сохранением внешности персонажей и окружения.
+5. Самостоятельно выполни доступные изменения, проверь готовый файл и убедись, что моя правка действительно отражена в новой версии. Если по доступным инструментам нельзя проверить изображение или звук, честно обозначь эту часть, не придумывая результат проверки.
+6. Сохрани новый MP4 рядом с оригиналом в соответствующей папке внутри «Готовые видео». Покажи результат доступным способом, укажи полный путь и коротко перечисли изменения.
+
+Не переустанавливай всю студию ради обычной правки. Не подключай платные сервисы и не запускай новые расходы без моего согласия. Если доступ к моему компьютеру пропал, скажи об этом и попроси одно конкретное действие для восстановления.
+
+Мои правки:</p></div></details>
+        </article>
+      </div>
+    </section>
+
+    <p class="local-cost-note page-width" id="cost-note">После локальной настройки студия может работать сама — активная подписка ChatGPT для каждой генерации ей не нужна.</p>
+
+    <section class="cloud-note page-width" aria-labelledby="cloud-title"><div class="cloud-symbol" aria-hidden="true"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18h12a4 4 0 0 0 .4-8 6.5 6.5 0 0 0-12.6-1A4.5 4.5 0 0 0 6 18Z"/></svg></div><div><h2 id="cloud-title">Компьютер слабый? Пусть помощник подберёт облако.</h2><p id="cloud-description">В первом задании я прошу проверить бесплатную облачную демоверсию с очередью и дневным лимитом. Платный вариант — только после моего согласия с ценой.</p></div></section>
+
+    <section id="help" class="faq-section page-width" aria-labelledby="faq-title"><h2 id="faq-title">Пара коротких ответов.</h2><div class="faq-list" id="faq-list"><details><summary>Мне нужно уметь программировать? <span aria-hidden="true">+</span></summary><p>Я предлагаю начать с готовых заданий: техническую работу выполняет помощник с доступом к компьютеру. От тебя нужны идея ролика, необходимые входы в аккаунты и правки обычными словами.</p></details><details><summary>За что придётся платить? <span aria-hidden="true">+</span></summary><p>Локальные программы и выбранные модели можно использовать без оплаты за каждую генерацию. Доступ к ChatGPT/Codex и облачные вычисления могут оплачиваться отдельно.</p></details><details><summary>Где будет готовое видео? <span aria-hidden="true">+</span></summary><p>В заданиях я указал папку «Готовые видео» на рабочем столе. После каждой правки помощник должен сохранить новую версию и показать точный путь к файлу.</p></details></div></section>
+
+    <section class="telegram-section page-width" aria-labelledby="telegram-title"><div><p class="eyebrow">Продолжим экспериментировать?</p><h2 id="telegram-title">Больше — в моём Telegram.</h2><p>Показываю, что пробую, что получается и как это повторить.</p></div><a id="channel-link" class="button button-dark" href="https://t.me/online_ekc" target="_blank" rel="noopener noreferrer">В «Онлайн эксперименты» <span aria-hidden="true"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span></a></section>
+  </main>
+
+  <footer class="footer page-width"><a class="brand" href="#top">Digital<span>Skill</span><i aria-hidden="true"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></i></a><a href="#tasks">К заданиям <svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></a></footer>
+  <nav class="reference-links page-width" aria-label="Полезные ссылки"><a href="https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex" target="_blank" rel="noopener noreferrer">Как открыть Work/Codex <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a><a href="https://huggingface.co/spaces/Lightricks/LTX-2.5" target="_blank" rel="noopener noreferrer">Бесплатная демоверсия LTX <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a></nav>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog class="video-dialog" id="video-dialog" aria-labelledby="video-dialog-title"><div class="dialog-header"><h2 id="video-dialog-title">Моё видео</h2><button class="dialog-close" id="close-video" type="button" aria-label="Закрыть видео"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div><div class="video-player" id="video-player"></div><a class="dialog-source" id="video-source-link" href="https://www.youtube.com/@sovpalilove" target="_blank" rel="noopener noreferrer">Открыть на YouTube <svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a></dialog>
+  <dialog class="copy-dialog" id="copy-fallback" aria-labelledby="copy-fallback-title"><div class="dialog-header"><h2 id="copy-fallback-title">Скопируй этот текст</h2><button class="dialog-close" id="close-copy" type="button" aria-label="Закрыть текст задания"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div><p>Если копирование одной кнопкой недоступно, выдели текст и выбери «Копировать».</p><textarea id="copy-fallback-text" readonly rows="10" aria-label="Текст задания для ручного копирования"></textarea><div class="copy-dialog-actions"><button class="button button-primary" id="select-copy-text" type="button">Выделить весь текст</button><button class="button button-quiet" id="done-copy" type="button">Готово</button></div></dialog>
 </body>
 </html>

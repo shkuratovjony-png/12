@@ -45,8 +45,8 @@ def check_viewport(browser, name, width, height):
     report["viewports"].append(result)
     context = browser.new_context(
         viewport={"width": width, "height": height}, device_scale_factor=1,
-        is_mobile=name == "mobile", has_touch=name == "mobile",
-        color_scheme="dark", accept_downloads=True,
+        is_mobile=width < 700, has_touch=width < 700,
+        color_scheme="dark", reduced_motion="reduce", accept_downloads=True,
         permissions=["clipboard-read", "clipboard-write"],
     )
 
@@ -108,44 +108,73 @@ def check_viewport(browser, name, width, height):
             raise AssertionError(f"Horizontal overflow: {sizes}; candidates: {offenders}")
         return sizes
 
-    def routes():
-        for route in ["mac", "windows", "cloud"]:
-            page.locator(f'#tab-{route}').click()
-            expect(page.locator(f'#tab-{route}')).to_have_attribute("aria-selected", "true")
-            expect(page.locator(f'#panel-{route}')).to_be_visible()
-            for other in {"mac", "windows", "cloud"} - {route}:
-                expect(page.locator(f'#panel-{other}')).to_be_hidden()
-            page.reload(wait_until="domcontentloaded")
-            expect(page.locator(f'#tab-{route}')).to_have_attribute("aria-selected", "true")
-            expect(page.locator(f'#panel-{route}')).to_be_visible()
+    def readable_light_page():
+        data = page.evaluate("""() => {
+          const styles = ['body', '.hero-intro', '.task-description', '.access-note p'].map(selector => {
+            const el = document.querySelector(selector); const css = getComputedStyle(el);
+            return {selector, fontSize: parseFloat(css.fontSize), color: css.color, background: css.backgroundColor};
+          });
+          return {styles, background: getComputedStyle(document.body).backgroundColor,
+            visibleText: document.querySelector('main').innerText};
+        }""")
+        import re
+        def rgb(value):
+            return [float(x)/255 for x in re.findall(r"[0-9.]+", value)[:3]]
+        def luminance(values):
+            linear = [v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4 for v in values]
+            return sum(a*b for a,b in zip(linear,[.2126,.7152,.0722]))
+        background_l = luminance(rgb(data['background']))
+        assert background_l > .8, data['background']
+        for item in data['styles']:
+            assert item['fontSize'] >= 18, item
+            ratio = (background_l+.05)/(luminance(rgb(item['color']))+.05)
+            assert ratio >= 4.5, (item, ratio)
+        words = len(data['visibleText'].split())
+        assert words < 850, ('Visible copy too long', words)
+        assert not re.search(r"\b(?:VRAM|FP8|GPU|CLI|RunPod)\b|pip install", data['visibleText']), 'Technical setup leaked into visible text'
+        return {'body_background':data['background'], 'font_sizes':[{k:item[k] for k in ('selector','fontSize')} for item in data['styles']], 'visible_words':words}
 
-    def progress():
-        box = page.locator('[data-step="prepare"]')
-        box.check(force=True)
-        page.reload(wait_until="domcontentloaded")
-        expect(box).to_be_checked()
-        assert page.locator("#step-count").inner_text().strip().startswith("1"), "Progress count not persisted"
+    def three_tasks():
+        expect(page.locator('.task-card')).to_have_count(3)
+        expect(page.locator('.task-details[open]')).to_have_count(0)
+        assert 'Work' in page.locator('main').inner_text() or 'Codex' in page.locator('main').inner_text()
+        for key in ['setup','first-video','refine']:
+            text = page.locator(f'#prompt-{key}').text_content().strip()
+            assert len(text) > 400, (key, len(text))
+            button = page.locator(f'#copy-{key}')
+            bounds = button.bounding_box()
+            assert bounds and bounds['height'] >= 48, bounds
+        return {'tasks':3, 'long_prompts_collapsed':True}
 
     def clipboard():
-        assert page.evaluate("window.isSecureContext && Boolean(navigator.clipboard)"), "Clipboard requires localhost or HTTPS"
-        for prompt_id in ["image-prompt", "motion-prompt"]:
-            expected = page.locator(f'#{prompt_id}').evaluate("el => el.textContent.trim()")
-            assert expected, f"Empty prompt: {prompt_id}"
-            page.locator(f'[data-copy="{prompt_id}"]').click()
-            page.wait_for_function("async text => (await navigator.clipboard.readText()) === text", arg=expected)
+        assert page.evaluate('window.isSecureContext && Boolean(navigator.clipboard)'), 'Clipboard requires localhost or HTTPS'
+        for key in ['setup','first-video','refine']:
+            expected = page.locator(f'#prompt-{key}').text_content().strip()
+            page.locator(f'#copy-{key}').click()
+            page.wait_for_function('async text => (await navigator.clipboard.readText()) === text', arg=expected)
+            expect(page.locator(f'#details-{key}')).not_to_have_attribute('open','')
+        page.locator('#details-setup summary').click()
+        expect(page.locator('#prompt-setup')).to_be_visible()
+        page.locator('#details-setup summary').click()
+        expect(page.locator('#prompt-setup')).to_be_hidden()
 
-    def download():
-        prompts = [page.locator(f'#{key}').evaluate("el => el.textContent.trim()")
-                   for key in ["image-prompt", "motion-prompt"]]
-        with page.expect_download(timeout=10000) as pending:
-            page.locator("#download-materials").click()
-        file = pending.value
-        assert file.suggested_filename.endswith(".txt"), file.suggested_filename
-        path = OUTPUT / f"download-{name}.txt"
-        file.save_as(path)
-        content = path.read_text(encoding="utf-8-sig")
-        assert all(prompt and prompt in content for prompt in prompts), "Downloaded file must contain both full prompts"
-        return {"filename": file.suggested_filename, "bytes": path.stat().st_size}
+    def clipboard_fallback():
+        fallback = context.new_page()
+        try:
+            fallback.add_init_script("""Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw new Error('test denied')}}});document.execCommand=()=>false;""")
+            fallback.goto(BASE_URL,wait_until='domcontentloaded')
+            expected = fallback.locator('#prompt-setup').text_content().strip()
+            fallback.locator('#copy-setup').click()
+            expect(fallback.locator('#copy-fallback')).to_be_visible()
+            expect(fallback.locator('#copy-fallback-text')).to_have_value(expected)
+            fallback.locator('#select-copy-text').click()
+            selection = fallback.locator('#copy-fallback-text').evaluate('el=>({start:el.selectionStart,end:el.selectionEnd,length:el.value.length})')
+            assert selection['start']==0 and selection['end']==selection['length'], selection
+            fallback.keyboard.press('Escape')
+            expect(fallback.locator('#copy-fallback')).to_be_hidden()
+            return {'manual_copy_available':True,'characters':len(expected)}
+        finally:
+            fallback.close()
 
     def videos():
         cards = page.locator("#video-grid .video-card")
@@ -174,25 +203,28 @@ def check_viewport(browser, name, width, height):
 
     try:
         for label, action in [("Page loads", load), ("Correct Telegram CTA", telegram),
-            ("No horizontal overflow", no_overflow), ("All routes persist after reload", routes),
-            ("Completed step persists", progress), ("Both copy buttons", clipboard),
-            ("Downloaded text contains both prompts", download),
-            ("Three lazy video embeds and Escape close", videos), ("No own-page errors", clean_errors)]:
+            ("Light, readable layout and short visible copy", readable_light_page),
+            ("Three large copy actions, details collapsed", three_tasks),
+            ("No horizontal overflow", no_overflow),
+            ("All three full prompts copy correctly", clipboard),
+            ("Manual copy fallback works", clipboard_fallback),
+            ("Three lazy video embeds and Escape close", videos),
+            ("No own-page errors", clean_errors)]:
             check(label, action)
 
-        def screenshot():
-            # Start each review image from the same uncompleted Mac route.
-            page.evaluate("localStorage.removeItem('digital-skill-studio-v1')")
+        def screenshots():
             page.reload(wait_until="networkidle")
-            page.locator("#tab-mac").click()
             page.evaluate("window.scrollTo({top:0, left:0, behavior:'instant'})")
             page.wait_for_function("window.scrollY === 0")
             page.evaluate("document.fonts.ready")
-            path = OUTPUT / f"preview-{name}.png"
-            page.screenshot(path=str(path), full_page=False, animations="disabled")
-            return str(path)
+            hero = OUTPUT / f"preview-{name}.png"
+            tasks = OUTPUT / f"tasks-{name}.png"
+            page.screenshot(path=str(hero), full_page=False, animations="disabled")
+            page.locator('#task-setup').scroll_into_view_if_needed()
+            page.screenshot(path=str(tasks), full_page=False, animations="disabled")
+            return [str(hero),str(tasks)]
 
-        check("Initial-view screenshot", screenshot)
+        check("Hero and task screenshots", screenshots)
         check("Final layout has no horizontal overflow", no_overflow)
     finally:
         result["passed"] = all(entry["passed"] for entry in result["checks"])
@@ -203,7 +235,7 @@ try:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         try:
-            for args in [("mobile", 390, 844), ("desktop", 1440, 1000)]:
+            for args in [("mobile", 390, 844), ("small-phone", 360, 800), ("desktop", 1440, 1000)]:
                 check_viewport(browser, *args)
         finally:
             browser.close()
