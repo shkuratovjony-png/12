@@ -1,5 +1,6 @@
 """Offline natal calculation smoke test — no live users or payments."""
-from natal_compat import natal, natal_pair, city_info
+from natal_compat import natal, natal_pair, city_info, CITY_DB, build_city_index
+if not CITY_DB.is_file():build_city_index()
 for city in ("Москва","Самара","Владивосток"):
     place=city_info(city)
     assert place is not None, f"birth city not resolved: {city}"

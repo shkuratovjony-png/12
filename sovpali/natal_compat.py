@@ -11,6 +11,11 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from zoneinfo import ZoneInfo
 import math
+import os
+import sqlite3
+import tempfile
+from pathlib import Path
+from contextlib import closing
 
 RUSSIAN_ALIASES={
 "москва":"Moscow","санкт-петербург":"Saint Petersburg","питер":"Saint Petersburg",
@@ -27,25 +32,59 @@ def rowvalue(row,key,default=None):
     try:return row[key] if row[key] is not None else default
     except (TypeError,KeyError,IndexError):return default
 
-@lru_cache(maxsize=1)
-def city_index():
+# Keep the immutable worldwide city data on disk, not in every web
+# worker's Python heap. Build this artifact in a separate build process.
+CITY_DB=Path(__file__).resolve().with_name("birth_city_index.sqlite3")
+
+def build_city_index(target=CITY_DB):
     import geonamescache
-    cache=geonamescache.GeonamesCache(min_city_population=1000)
-    idx={}
-    for x in cache.get_cities().values():
-        for name in [x.get("name",""),*x.get("alternatenames",[])]:
-            key=str(name).strip().casefold()
-            if key:
-                idx.setdefault(key,[]).append(x)
-    return idx
+    target=Path(target).resolve()
+    fd,tmp=tempfile.mkstemp(prefix=".birth-city-",suffix=".sqlite3",dir=target.parent)
+    os.close(fd)
+    try:
+        with closing(sqlite3.connect(tmp)) as db:
+            db.executescript("""
+                PRAGMA journal_mode=OFF;
+                PRAGMA synchronous=OFF;
+                PRAGMA temp_store=FILE;
+                PRAGMA cache_size=-4096;
+                CREATE TABLE cities (
+                    geonameid TEXT PRIMARY KEY, countrycode TEXT,
+                    population INTEGER, latitude TEXT, longitude TEXT, timezone TEXT
+                );
+                CREATE TABLE aliases (name TEXT NOT NULL, geonameid TEXT NOT NULL);
+            """)
+            cache=geonamescache.GeonamesCache(min_city_population=1000)
+            for x in cache.get_cities().values():
+                cid=str(x.get("geonameid"))
+                names={str(v).strip().casefold() for v in [x.get("name",""),*x.get("alternatenames",[])]}
+                db.execute("INSERT INTO cities VALUES (?,?,?,?,?,?)",
+                    (cid,x.get("countrycode"),int(x.get("population") or 0),
+                     str(x.get("latitude")),str(x.get("longitude")),x.get("timezone")))
+                db.executemany("INSERT INTO aliases VALUES (?,?)",((v,cid) for v in names if v))
+            db.execute("CREATE INDEX aliases_by_name ON aliases(name)")
+            db.commit()
+            assert db.execute("PRAGMA quick_check").fetchone()[0]=="ok"
+        os.replace(tmp,target)
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
+    return target
+
+def _city_candidates(names):
+    if not CITY_DB.is_file():
+        return []
+    with closing(sqlite3.connect(CITY_DB.as_uri()+"?mode=ro",uri=True)) as db:
+        db.row_factory=sqlite3.Row
+        db.execute("PRAGMA cache_size=-1024")
+        return [dict(row) for name in names for row in db.execute(
+            "SELECT c.* FROM aliases a JOIN cities c ON c.geonameid=a.geonameid WHERE a.name=?",(name,))]
+
 
 def city_info(raw):
     text=str(raw or "").strip().casefold().replace("ё","е")
     if not text:return None
     base=text.split(",")[0].strip()
-    candidates=[]
-    for name in {base,RUSSIAN_ALIASES.get(base,base).casefold()}:
-        candidates.extend(city_index().get(name,[]))
+    candidates=_city_candidates({base,RUSSIAN_ALIASES.get(base,base).casefold()})
     if not candidates:return None
     candidates=list({str(x.get('geonameid')):x for x in candidates}.values())
     # Respect explicit country where supplied; otherwise prioritize a Russian

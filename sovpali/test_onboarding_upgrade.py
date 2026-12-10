@@ -13,7 +13,7 @@ class Tests(unittest.TestCase):
   self.conn=sqlite3.connect(":memory:")
   self.conn.row_factory=sqlite3.Row
   self.conn.executescript("""
-  CREATE TABLE users(id INTEGER PRIMARY KEY,tg_id INTEGER,is_banned INTEGER,first_name TEXT);
+  CREATE TABLE users(id INTEGER PRIMARY KEY,tg_id INTEGER UNIQUE,is_banned INTEGER,first_name TEXT);
   CREATE TABLE profiles(user_id INTEGER PRIMARY KEY,name TEXT,gender TEXT,birth_date TEXT,birth_place TEXT,city TEXT,goal TEXT,priority TEXT,photo_file_id TEXT);
   INSERT INTO users VALUES(1,901,0,'Тест');
   """)
@@ -29,15 +29,33 @@ class Tests(unittest.TestCase):
    self.conn.execute("INSERT INTO profiles VALUES(?,?,?,?,?,?,?,?,?)",(uid,data["name"],data["gender"],data["birth_date"],data["birth_place"],data["city"],data["goal"],data["priority"],data.get("photo")))
    self.conn.commit()
   def profile(uid):return one("SELECT * FROM profiles WHERE user_id=?",(uid,))
+  def upsert(tg):
+   execute("INSERT INTO users(tg_id,is_banned,first_name) VALUES(?,0,?) ON CONFLICT(tg_id) DO NOTHING",(tg.id,tg.first_name))
   self.app=Flask(__name__)
-  attach(self.app,{"TOKEN":TOKEN,"one":one,"execute":execute,"db":db,"profile":profile,"save_profile":save})
+  attach(self.app,{"TOKEN":TOKEN,"one":one,"execute":execute,"db":db,"profile":profile,"save_profile":save,"upsert_user":upsert})
   self.client=self.app.test_client()
  def tearDown(self):self.conn.close()
- def headers(self):
-  d={"auth_date":str(int(time.time())),"user":json.dumps({"id":901})}
+ def headers(self,uid=901):
+  d={"auth_date":str(int(time.time())),"user":json.dumps({"id":uid,"first_name":"Тест"})}
   secret=hmac.new(b"WebAppData",TOKEN.encode(),hashlib.sha256).digest()
   d["hash"]=hmac.new(secret,"\n".join(f"{k}={d[k]}" for k in sorted(d)).encode(),hashlib.sha256).hexdigest()
   return {"X-Telegram-Init-Data":urlencode(d)}
+ def test_verified_direct_entry(self):
+  h=self.headers(902)
+  self.assertEqual(self.client.post("/s/app/api/onboarding/save",headers=h,json={}).status_code,403)
+  self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM users").fetchone()[0],1)
+  forged=dict(h);forged["X-Telegram-Init-Data"]+="&hash=invalid"
+  self.assertEqual(self.client.post("/s/app/api/onboarding",headers=forged).status_code,401)
+  self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM users").fetchone()[0],1)
+  for _ in range(2):
+   r=self.client.post("/s/app/api/onboarding",headers=h)
+   self.assertEqual(r.status_code,200,r.json)
+   self.assertFalse(r.json["completed"])
+  self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM users WHERE tg_id=902").fetchone()[0],1)
+  self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM profiles").fetchone()[0],0)
+  self.conn.execute("UPDATE users SET is_banned=1 WHERE tg_id=902");self.conn.commit()
+  self.assertEqual(self.client.post("/s/app/api/onboarding",headers=h).status_code,403)
+  self.assertEqual(self.conn.execute("SELECT is_banned FROM users WHERE tg_id=902").fetchone()[0],1)
  def test_onboard_and_extra(self):
   self.assertEqual(self.client.post("/s/app/api/onboarding").status_code,401)
   headers=self.headers()

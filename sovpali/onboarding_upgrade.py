@@ -1,5 +1,8 @@
 """Onboarding API for Telegram Mini App. Shares existing profile and matching lifecycle."""
 import asyncio
+import json
+from urllib.parse import parse_qsl
+from telegram import User
 from datetime import datetime
 from flask import request, abort, Response, jsonify
 from photo_media import ensure_schema as ensure_photo_schema, telegram_photo_id, telegram_photo_bytes, save_local, has_local, delete_local, LOCAL_MARKER
@@ -11,13 +14,38 @@ PRIORITIES={"Семья","Любовь","Ценности","Страсть","О�
 def attach(app,ns):
     # Create storage even if the user skips photo, so deletion is idempotent.
     ensure_photo_schema(ns["db"])
-    def identify():
+    def deny(message,status):
+        response=jsonify(message=message)
+        response.status_code=status
+        abort(response)
+
+    def identify(allow_create=False):
+        raw=request.headers.get("X-Telegram-Init-Data","")
         try:
-            tid=validate_init_data(request.headers.get("X-Telegram-Init-Data",""),ns["TOKEN"])
+            tid=validate_init_data(raw,ns["TOKEN"])
         except (ValueError,KeyError,TypeError):
-            abort(401)
+            deny("Сессия Telegram недействительна. Закрой приложение и открой его заново из бота.",401)
         u=ns["one"]("SELECT * FROM users WHERE tg_id=?",(tid,))
-        if not u or int(u["is_banned"] or 0):abort(403)
+        if u is None and allow_create and callable(ns.get("upsert_user")):
+            # A direct Mini App launch can precede /start. Reuse normal
+            # registration ONLY after verifying the signed Telegram identity.
+            # No profile, age acknowledgement or payment is created here.
+            try:
+                signed=json.loads(dict(parse_qsl(raw,keep_blank_values=True))["user"])
+                if signed["id"]!=tid or signed.get("is_bot") is True:
+                    raise ValueError("Invalid user")
+                name=signed.get("first_name")
+                username=signed.get("username")
+                tg=User(id=tid,first_name=name[:60] if isinstance(name,str) and name.strip() else "Участник",
+                        is_bot=False,username=username[:64] if isinstance(username,str) else None)
+            except (ValueError,KeyError,TypeError):
+                deny("Не удалось подтвердить пользователя Telegram.",401)
+            ns["upsert_user"](tg)
+            u=ns["one"]("SELECT * FROM users WHERE tg_id=?",(tid,))
+        if u is None:
+            deny("Сначала открой бот «Совпали» и нажми /start.",403)
+        if int(u["is_banned"] or 0):
+            deny("Профиль временно недоступен.",403)
         return u
     schema_ready=False
     def schema():
@@ -40,7 +68,7 @@ def attach(app,ns):
     def respond(obj,code=200):return obj,code
     @app.post("/s/app/api/onboarding")
     def onboarding_data():
-        u=identify(); uid=int(u["id"])
+        u=identify(allow_create=True); uid=int(u["id"])
         old=ns["profile"](uid)
         if old:return respond({"completed":True})
         schema()
