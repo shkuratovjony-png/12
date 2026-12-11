@@ -195,4 +195,4 @@ def create_session(db,claims,previous=""):
 
 def revoke(db,token):
     if TOKEN.fullmatch(token):
-            db.execute("DELETE FROM main_web_account_sessions WHERE session_hash=?",(digest(token),))
+        db.execute("DELETE FROM main_web_account_sessions WHERE session_hash=?",(digest(token),))

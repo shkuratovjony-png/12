@@ -1,0 +1,34 @@
+name: Verify independent Sovpali browser cabinet
+on:
+  push:
+    branches: [sovpali-web-production-20261211]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate frontend browser bundle
+        working-directory: sovpali/motion_site
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: Validate isolated login and existing auth regressions
+        working-directory: sovpali
+        run: |
+          set -eu
+          python -m pip install -q -r requirements.txt
+          python -m py_compile main_web_login.py main_web_entry.py pair_motion.py pair_cabinet.py onboarding_upgrade.py
+          python test_main_web_entry.py
+          python test_pair_miniapp.py
+          python test_cabinet.py
+          python test_onboarding_upgrade.py

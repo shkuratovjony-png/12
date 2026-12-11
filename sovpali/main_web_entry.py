@@ -76,7 +76,7 @@ def attach(app,ns,render):
     with db() as c:login.setup(c)
 
     def current():
-        if not valid_host():return None
+        if not valid_host() or not login.enabled(*bot_args(ns)):return None
         with db() as c:return login.session(c,account_token())
 
     @app.before_request
@@ -125,6 +125,7 @@ def attach(app,ns,render):
 
     @app.post("/s/web/auth/logout")
     def web_logout():
+        if not web_requested():abort(403)
         identity()
         with db() as c:login.revoke(c,account_token())
         response=safe(make_response({"ok":True},200))
