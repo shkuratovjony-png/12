@@ -273,11 +273,11 @@ def register_pair_motion(app,ns):
         # a same-origin static file; development builds may use its public URL.
         sdk_path=MOTION_DIST/"assets/telegram-web-app.js"
         sdk_inline=""
-        if sdk_path.is_file():
+        if not data.get("web_mode") and sdk_path.is_file():
             sdk_inline=_asset_bytes(str(sdk_path),sdk_path.stat().st_mtime_ns)[0].decode("utf-8")
             # Trusted vendored SDK only; prevent an HTML script closing delimiter.
             sdk_inline=re.sub(r"</script",lambda m:"<\\/"+m.group(0)[2:],sdk_inline,flags=re.I)
-        sdk_url="https://telegram.org/js/telegram-web-app.js" if not sdk_inline else ""
+        sdk_url="https://telegram.org/js/telegram-web-app.js" if not sdk_inline and not data.get("web_mode") else ""
         sdk_tag=('<script id="telegram-sdk-inline">'+sdk_inline+'</script>') if sdk_inline else ""
         markup=(
             '<!doctype html><html lang="ru"><head>'
@@ -302,7 +302,7 @@ def register_pair_motion(app,ns):
             '<script>window.__SOVPALI_PAIR__='+packed+';'
             '(function(){'
             'var sdk='+json.dumps(sdk_url)+',version='+json.dumps(VERSION)+';'
-            'var started=false,needsTelegram=!!(window.__SOVPALI_PAIR__.cabinet_auth_path||window.__SOVPALI_PAIR__.miniapp_auth_path);'
+            'var started=false,needsTelegram=!window.__SOVPALI_PAIR__.web_mode&&!!(window.__SOVPALI_PAIR__.cabinet_auth_path||window.__SOVPALI_PAIR__.miniapp_auth_path);'
             'function fail(message){var p=document.getElementById("boot-message"),b=document.getElementById("boot-retry");'
             'if(p)p.textContent=message;if(b)b.style.display="inline-block";}'
             'var css=document.createElement("link");css.rel="stylesheet";'
@@ -358,6 +358,8 @@ def register_pair_motion(app,ns):
 
     from pair_cabinet import register_cabinet
     register_cabinet(app,ns,render)
+    from main_web_entry import attach as attach_web_entry
+    attach_web_entry(app,ns,render)
 
     @app.get("/s/m/demo")
     def motion_demo():

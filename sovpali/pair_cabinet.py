@@ -11,6 +11,7 @@ import requests
 from flask import abort, request, make_response, Response, g
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from pair_miniapp import validate_init_data
+from main_web_entry import identity as browser_identity, web_requested
 from pair_web import pair_link
 from intro_consent import pair_state,decide,close,contact_url
 
@@ -97,8 +98,12 @@ def register_cabinet(app,ns,render):
         if (request.content_length or 0)>20000:abort(413)
         origin=request.headers.get('Origin')
         if origin and urlsplit(origin).netloc!=urlsplit(request.host_url).netloc:abort(403)
-        try:tid=validate_init_data(request.headers.get('X-Telegram-Init-Data',''),ns.get('TOKEN') or os.getenv('BOT_TOKEN',''))
-        except (ValueError,TypeError,KeyError):abort(401,description='Открой приложение заново из бота «Совпали».')
+        account=browser_identity()
+        if account:
+            tid=int(account["player"].split(":",1)[1])
+        else:
+            try:tid=validate_init_data(request.headers.get('X-Telegram-Init-Data',''),ns.get('TOKEN') or os.getenv('BOT_TOKEN',''))
+            except (ValueError,TypeError,KeyError):abort(401,description='Открой приложение заново из бота «Совпали».')
         u=ns['one']('SELECT * FROM users WHERE tg_id=?',(tid,))
         if not u:abort(respond({'message':'Сначала открой бот «Совпали» и нажми /start.'},403))
         if val(u,'is_banned',0):abort(respond({'message':'Профиль временно недоступен.'},403))
@@ -174,7 +179,7 @@ def register_cabinet(app,ns,render):
         return respond({'profile':profile,'suggestions':suggestions,'history':history,
           'purchases':[dict(x) for x in purchases], 'premium_active':bool(ns['web_premium_active'](uid)),
           'premium_until':expiry,'credits':int(val(credits,'n',0)),
-          'premium_path':'/s/app/api/checkout/premium' if ns.get('web_premium_live',lambda:False)() else None,
+          'premium_path':'/s/app/api/checkout/premium' if not web_requested() and ns.get('web_premium_live',lambda:False)() else None,
           'bot_url':bot_url(),'support_url':'https://t.me/'+support if re.fullmatch(r'[A-Za-z0-9_]{5,32}',support) else None,
           'goals':list(GOALS),'priorities':list(PRIORITIES)})
 
@@ -223,6 +228,8 @@ def register_cabinet(app,ns,render):
         if cid not in ids or not can_open(ns,uid,cid):abort(404)
         token=pair_link('https://local',uid,cid,ns['FLASK_SECRET']).rsplit('/',1)[1]
         data=enrich_pair(_data_for_pair(ns['profile'](uid),ns['profile'](cid),token,ns),ns,uid,cid)
+        if web_requested():
+            data.update(payments_enabled=False,checkout_path=None,request_path=None,premium_path=None,engagement_path=None,contact_credit_available=False)
         ns.get('mp_record_view',lambda *a:None)(uid,cid)
         ns.get('audit',lambda *a:None)(uid,'motion_pair_view',{'candidate_user_id':cid})
         return respond(data)

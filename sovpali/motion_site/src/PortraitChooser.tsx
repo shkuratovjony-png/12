@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Camera,ImagePlus,UserRound,Check,ShieldCheck,RefreshCw} from 'lucide-react';
 import {api} from './Cabinet';
-import {telegram} from './telegram';
+import {telegram,webMode} from './telegram';
 import './PortraitChooser.css';
 
 async function compressedJpeg(file:File):Promise<Blob>{
@@ -43,7 +43,7 @@ export default function PortraitChooser({mode,choice='',onChoose=()=>{},onSaved=
    try{
     const res=await fetch('/s/app/api/photo/telegram-preview',{
      method:'POST',credentials:'same-origin',
-     headers:{'X-Telegram-Init-Data':telegram()?.initData||''},
+     headers:{'X-Telegram-Init-Data':webMode()?'':telegram()?.initData||'','X-Sovpali-Web':webMode()?'1':''},
      signal:AbortSignal.timeout(12000)
     });
     if(!res.ok)return;
@@ -87,7 +87,7 @@ export default function PortraitChooser({mode,choice='',onChoose=()=>{},onSaved=
    const form=new FormData();form.append('photo',jpeg,'portrait.jpg');
    const res=await fetch('/s/app/api/photo/upload',{
     method:'POST',credentials:'same-origin',
-    headers:{'X-Telegram-Init-Data':telegram()?.initData||''},
+    headers:{'X-Telegram-Init-Data':webMode()?'':telegram()?.initData||'','X-Sovpali-Web':webMode()?'1':''},
     body:form,signal:AbortSignal.timeout(30000)
    });
    const result=await res.json().catch(()=>null);

@@ -35,11 +35,20 @@ function Ready({prefetch}:{prefetch:Promise<CabinetData|undefined>}){
 async function boot(){
  setupTelegram();
  const initial=(window as any).__SOVPALI_PAIR__;
+ if(initial?.web_mode){
+   const controls=document.createElement('div');
+   controls.style.cssText='position:relative;text-align:center;padding:8px 12px;color:#745667;background:#fff8fb;font:12px system-ui';
+   const message=document.createElement('span');message.textContent='Веб-тест · покупки отключены. ';
+   const logout=document.createElement('button');logout.type='button';logout.textContent='Выйти';
+   logout.style.cssText='border:0;background:none;color:#a95d80;text-decoration:underline;font:inherit;cursor:pointer';
+   logout.onclick=async()=>{try{const r=await fetch('/s/web/auth/logout',{method:'POST',credentials:'same-origin',headers:{'X-Sovpali-Web':'1','Content-Type':'application/json'},body:'{}'});if(r.ok)location.assign('/s/web');else logout.textContent='Не удалось выйти';}catch{logout.textContent='Не удалось выйти';}};
+   controls.append(message,logout);document.body.prepend(controls);
+ }
  let pair:Pair|undefined=initial?.candidate?initial:undefined,data:CabinetData|undefined,error='';
  if(pair&&!pair.demo&&isMiniApp()&&pair.request_path&&!initial.miniapp_auth_path)initial.miniapp_auth_path=pair.request_path.replace('/s/m/request/','/s/mini/auth/');
  if(initial?.miniapp_auth_path||initial?.cabinet_auth_path){
   app.render(<Notice message="Открываем твоё пространство…"/>);
-  if(!isMiniApp()){app.render(<Notice message="Открой приложение кнопкой «Открыть» в боте «Совпали»."/>);return}
+  if(!initial?.web_mode&&!isMiniApp()){app.render(<Notice message="Открой приложение кнопкой «Открыть» в боте «Совпали»."/>);return}
   if(initial.miniapp_auth_path){
    try{const r=await fetch(initial.miniapp_auth_path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init_data:telegram().initData}),signal:timeoutSignal(12000)});const result=await r.json().catch(()=>null);if(!r.ok)throw new Error(result?.message||'Эта пара сейчас недоступна. Открой свою подборку в боте.');pair=result}catch(e){app.render(<Notice message={(e as Error).message} retry/>);return}
   }

@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Heart,Sparkles,UserRound,ArrowLeft,ArrowUpRight,ChevronRight,ChevronDown,Check,Clock3,MapPin,ShieldCheck,RefreshCw,Pencil,LockKeyhole,X,MessageCircle,Gift,Mail} from 'lucide-react';
-import {telegram,isMiniApp,haptic,timeoutSignal} from './telegram';
+import {telegram,isMiniApp,haptic,timeoutSignal,webMode} from './telegram';
 import {useBrowserCheckout} from './useBrowserCheckout';
 import './Cabinet.css';
 import Affiliate from './Affiliate';
@@ -26,7 +26,7 @@ export async function api(path:string,body:object={}){
  const matching=path==='/s/app/api/cabinet'||path==='/s/app/api/pair';
  const signal=timeoutSignal(matching?45000:12000);
  try{
-  const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':telegram()?.initData||''},body:JSON.stringify(body),signal});
+  const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':webMode()?'':telegram()?.initData||'','X-Sovpali-Web':webMode()?'1':''},body:JSON.stringify(body),signal});
   const result=await response.json().catch(()=>null);
   if(signal.aborted)throw new Error('timeout');
   if(!response.ok)throw new Error(result?.message||(response.status===401?'Сессия закончилась. Открой приложение заново из бота.':response.status===404?'Эта пара сейчас недоступна. Обнови подбор.':'Не удалось загрузить данные. Попробуй ещё раз.'));
@@ -90,7 +90,7 @@ function PairView({pair,onBack,onUpdate,botUrl,onRefresh,onNext,onBrowse,onSkip,
    try{
     const response=await fetch('/s/app/api/checkout/redeem',{
       method:'POST',credentials:'same-origin',
-      headers:{'Content-Type':'application/json','X-Telegram-Init-Data':telegram()?.initData||''},
+      headers:{'Content-Type':'application/json','X-Telegram-Init-Data':webMode()?'':telegram()?.initData||'','X-Sovpali-Web':webMode()?'1':''},
       body:JSON.stringify({candidate_id:pair.candidate_id})
     });
     const data=await response.json().catch(()=>null);

@@ -1,6 +1,7 @@
 // Optional native capabilities must never prevent the web interface from rendering.
 export const telegram = () => (window as any).Telegram?.WebApp;
-export const isMiniApp = () => Boolean(telegram()?.initData);
+export const webMode = () => Boolean((window as any).__SOVPALI_PAIR__?.web_mode);
+export const isMiniApp = () => !webMode() && Boolean(telegram()?.initData);
 function safeNative(fn:()=>void) { try{fn()}catch{/* A missing or older native bridge is not a boot failure. */} }
 function supports(tg:any,version:string) {
   try{return typeof tg?.isVersionAtLeast==='function'&&tg.isVersionAtLeast(version)}catch{return false}

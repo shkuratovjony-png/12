@@ -7,6 +7,7 @@ from datetime import datetime
 from flask import request, abort, Response, jsonify
 from photo_media import ensure_schema as ensure_photo_schema, telegram_photo_id, telegram_photo_bytes, save_local, has_local, delete_local, LOCAL_MARKER
 from pair_miniapp import validate_init_data
+from main_web_entry import identity as browser_identity
 
 GOALS={"Серьёзные отношения","Любовь и семья","Общение и знакомство","Пока присматриваюсь"}
 PRIORITIES={"Семья","Любовь","Ценности","Страсть","Опора"}
@@ -21,17 +22,21 @@ def attach(app,ns):
 
     def identify(allow_create=False):
         raw=request.headers.get("X-Telegram-Init-Data","")
-        try:
-            tid=validate_init_data(raw,ns["TOKEN"])
-        except (ValueError,KeyError,TypeError):
-            deny("Сессия Telegram недействительна. Закрой приложение и открой его заново из бота.",401)
+        account=browser_identity()
+        if account:
+            tid=int(account["player"].split(":",1)[1])
+        else:
+            try:
+                tid=validate_init_data(raw,ns["TOKEN"])
+            except (ValueError,KeyError,TypeError):
+                deny("Сессия Telegram недействительна. Закрой приложение и открой его заново из бота.",401)
         u=ns["one"]("SELECT * FROM users WHERE tg_id=?",(tid,))
         if u is None and allow_create and callable(ns.get("upsert_user")):
             # A direct Mini App launch can precede /start. Reuse normal
             # registration ONLY after verifying the signed Telegram identity.
             # No profile, age acknowledgement or payment is created here.
             try:
-                signed=json.loads(dict(parse_qsl(raw,keep_blank_values=True))["user"])
+                signed={"id":tid,"first_name":account["display_name"]} if account else json.loads(dict(parse_qsl(raw,keep_blank_values=True))["user"])
                 if signed["id"]!=tid or signed.get("is_bot") is True:
                     raise ValueError("Invalid user")
                 name=signed.get("first_name")
